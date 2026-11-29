@@ -134,10 +134,10 @@ one.
 
 ## Test summary
 
-- Test result: 2057 passed, 9 skipped, 9 deselected in 66s (0:01:06)
+- Test result: 2066 passed, 9 deselected in 65s (0:01:05)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.
 - No python layout warnings.
 - Built version(s): 1.6
-- Build and test using Python 3.13.17
+- Build and test using Python 3.14.10
