@@ -207,10 +207,10 @@ MIT
 
 ## Test summary
 
-- Test result: 2066 passed, 9 deselected in 64s (0:01:04)
+- Test result: 2057 passed, 9 skipped, 9 deselected in 68s (0:01:08)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.
 - No python layout warnings.
 - Built version(s): 1.6
-- Build and test using Python 3.15.2
+- Build and test using Python 3.12.10
