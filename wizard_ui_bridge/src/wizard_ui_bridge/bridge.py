@@ -35,7 +35,8 @@ from wizard_ui_bridge.arg_types import PartialCheck, \
 from wizard_ui_bridge.bridge_helpers import int_text, \
     out_of_range, range_error, path_answer, INT_ERROR
 from wizard_ui_bridge.form_helpers import answer_of, initial_answer, \
-    valid_prefills, prefilled_field, nullable_choice, live_validator_of
+    valid_prefills, prefilled_field, nullable_choice, live_validator_of, \
+    typed_prefill, kept_secret
 from wizard_ui_bridge._ask_cell import ask_cell_value
 from wizard_ui_bridge._help import help_kwargs
 from wizard_ui_bridge._start import start_args
@@ -442,9 +443,12 @@ class WizardUiBridge:
         an editable cell is a text cell, or a choice cell when it has
         choices, with help_text as its help text, its value as its
         start_value and the nullable of its TableCell. Each row the user
-        adds is built from the cells shared by every starting row, as
-        bridge_helpers.new_row_template() does, with every column
-        editable. A console names each cell by the
+        adds below the starting rows is built from the cells shared by
+        every starting row, as bridge_helpers.new_row_template() does,
+        with every column editable. A starting row the user deletes and
+        adds again comes back as that starting row, with its read-only
+        cells and its start values, since a matrix builds each row from
+        its place in the cell specification. A console names each cell by the
         read-only texts of its row and its column header. A bridge may
         override this method to show its own table widget, and the
         helpers in wizard_ui_bridge.bridge_helpers fill a table one cell
@@ -501,7 +505,9 @@ class WizardUiBridge:
         Returns:
             The complete table as rows of cells, including the read-only
             columns, with one cell per column in each row. Each cell is
-            the final string the user left, or None for an empty cell.
+            the final string the user left; an empty cell is None when
+            nullable or when it has choices, and an empty string for free
+            text otherwise.
         Raises:
             ValueError: A row of cells does not hold one cell per column,
                         or a variable number of rows breaks
@@ -548,10 +554,13 @@ class WizardUiBridge:
         and then after each field is answered, passing the current answers
         and the index of the field just answered. It shows the returned
         message and skips asking the fields listed in disable_row_idxs,
-        filling them with their start value, default or not-yet-answered
-        value instead. Each prefill is offered as the start value of its
+        which keep their current answer: the latest answer or prefill,
+        else their start value, default or not-yet-answered value. Each
+        prefill is applied to the answers at once, as if the user had
+        typed it, also to a disabled field, and is the start value of its
         field when that field is asked. WizardBack steps to the previous asked
-        field, which starts with the answer the user gave it; from the
+        field, which starts with the answer the user gave it (a sensitive
+        field keeps it on an empty answer); from the
         first field it propagates so the wizard steps to the previous
         question.
 
@@ -699,11 +708,12 @@ class WizardUiBridge:
         for the whole matrix, then after each cell is answered and after
         each change of shape. Its message is shown when the matrix is not
         valid, its disabled cells are skipped and keep their answers, and
-        each prefill is offered as the start value of its cell when that
-        cell is asked. A cell asked again after WizardBack starts with the
-        answer the user gave it. The message is advisory only: the matrix
-        is returned even when it is not valid, so the wizard must check
-        the answers.
+        each prefill is applied to the answers at once, as if the user had
+        typed it, also to a disabled cell, and is the start value of its
+        cell when that cell is asked. A cell asked again after WizardBack
+        starts with the answer the user gave it. The message is advisory
+        only: the matrix is returned even when it is not valid, so the
+        wizard must check the answers.
 
         Any serious application or library using GUI, textual, curses or
         web interfaces should override this method to show the whole matrix
@@ -795,12 +805,14 @@ class WizardUiBridge:
                        validator: Optional[LiveFormValidator],
                        starts: dict[int, Optional[PrefillValueType]]
                        ) -> set[int]:
-        """Run the validator, show its message, store prefills, return rows.
+        """Run the validator, show its message, apply prefills, return rows.
 
-        Prefills for other rows are validated and kept in starts, so a
-        row is offered the value as its start value when it is asked.
-        The message is not shown for the first call, with position None,
-        when no field has been answered yet.
+        Prefills for other rows are validated and applied to the answers
+        at once, as if the user had typed them, also to a disabled row.
+        They are kept in starts too, so a row is offered the value as its
+        start value when it is asked. The message is not shown for the
+        first call, with position None, when no field has been answered
+        yet.
         """
         if validator is None:
             return set()
@@ -810,6 +822,8 @@ class WizardUiBridge:
         for index, value in valid_prefills(ask_fields, position,
                                            result.prefill_values):
             starts[index] = value
+            field = ask_fields[index]
+            answers[index] = answer_of(field, typed_prefill(field, value))
         return set(result.disable_row_idxs)
 
     def _ask_field(self, field: AskField, position: int,
@@ -818,14 +832,17 @@ class WizardUiBridge:
         """Ask one form field with the matching typed ask method.
 
         A field with an entry in starts starts with that value, so the
-        user can keep, edit or empty it. The answer refers to field.
+        user can keep, edit or empty it; an empty answer to a sensitive
+        field keeps its earlier answer, see kept_secret(). The answer
+        refers to field.
         """
         asked = prefilled_field(field, starts[position]) \
             if position in starts else field
         if field.help_text is not None:
             self.show(field.help_text)
-        return answer_of(field, ask_cell_value(self, field.short_question,
-                                               asked))
+        value = ask_cell_value(self, field.short_question, asked)
+        return answer_of(field, kept_secret(field, starts.get(position),
+                                            value))
 
     def error_file(self) -> TextIO:
         """Return the stream used for validation diagnostics."""

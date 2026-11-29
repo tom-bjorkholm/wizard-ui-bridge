@@ -4,8 +4,8 @@
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from datetime import date, datetime, time, timedelta
-from typing import Optional
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Callable, Optional
 import pytest
 from wizard_ui_bridge import AskField, AskTextField, AskFloatField, \
     AskDateField, AskTimeField, AskDateTimeField, AskDurationField
@@ -59,13 +59,16 @@ def test_parse_duration(text: str, expected: Optional[timedelta]) -> None:
     assert parse_duration(text) == expected
 
 
-@pytest.mark.parametrize('text', ['1e308', '999999999999 d 00:00:00'])
+@pytest.mark.parametrize('text', ['1e308', '999999999999 d 00:00:00',
+                                  '9' * 5000 + ' d 00:00:00',
+                                  '9' * 5000 + ':00:00'])
 # pylint: enable=duplicate-code
 def test_duration_overflow(text: str) -> None:
     """Test a duration too large for a timedelta reports None.
 
     A lone seconds count and a day-and-clock form both overflow the
-    timedelta constructor, and each reports None rather than raising.
+    timedelta constructor, and each reports None rather than raising. So
+    does a run of digits longer than Python converts to an integer.
     """
     assert parse_duration(text) is None
 
@@ -197,6 +200,56 @@ def test_default_text() -> None:
 def test_date_of(value: object, expected: Optional[date]) -> None:
     """Test date_of returns the date part of a date or datetime."""
     assert date_of(value) == expected
+
+
+@pytest.mark.parametrize('parse, text, expected', [
+    (parse_time, '24:00', time(0)), (parse_time, '24:00:00.0', time(0)),
+    (parse_time, '12:24:00', time(12, 24)), (parse_time, '24:01', None),
+    (parse_datetime, '2026-07-24 24:00', datetime(2026, 7, 25)),
+    (parse_datetime, '9999-12-31 24:00', None)])
+def test_day_end(parse: Callable[[str], object], text: str,
+                 expected: object) -> None:
+    """Test 24:00 is 00:00, of the next day for a date-time."""
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize('field, text, needle', [
+    (AskTimeField('t', None, max_value=time(17)), '12:00Z', 'without'),
+    (AskTimeField('t', None, min_value=time(9, tzinfo=timezone.utc)),
+     '12:00', 'with')])
+def test_typed_zone(field: AskField, text: str, needle: str) -> None:
+    """Test text unlike the bounds in its time zone is an input error."""
+    assert typed_error(field, text) == \
+        f'Please enter {field_hint(field)} {needle} a time zone.'
+    assert typed_value(field, text) is None
+
+
+def test_typed_blank() -> None:
+    """Test text of only whitespace is empty, as an empty entry is."""
+    assert typed_value(AskFloatField('r', None, default=1.5), '  ') == 1.5
+    assert typed_error(AskFloatField('r', None, nullable=True), ' ') is None
+    assert typed_error(AskDateField('d', None), ' \t') == \
+        f'Please enter {field_hint(AskDateField("d", None))}.'
+
+
+@pytest.mark.parametrize('field, expected', [
+    (AskDateField('d', None, min_value=date(2100, 1, 1)), date(2100, 1, 1)),
+    (AskDateField('d', None, max_value=date(1990, 5, 6)), date(1990, 5, 6)),
+    (AskDateTimeField('e', None, min_value=datetime(2100, 3, 4, 12)),
+     date(2100, 3, 4))])
+def test_calendar_seed_bounds(field: AskField, expected: date) -> None:
+    """Test an empty entry seeds the calendar within the bounds.
+
+    Today lies outside these bounds, so the calendar opens on the nearest
+    month with days to pick instead.
+    """
+    assert calendar_seed(field, '')[0] == expected
+
+
+def test_calendar_seed_typed() -> None:
+    """Test a typed date seeds the calendar even outside the bounds."""
+    field = AskDateField('d', None, min_value=date(2100, 1, 1))
+    assert calendar_seed(field, '2026-07-24')[0] == date(2026, 7, 24)
 
 
 def test_calendar_seed_date() -> None:

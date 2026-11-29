@@ -102,13 +102,16 @@
 * [wizard\_ui\_bridge.\_help](#wizard_ui_bridge._help)
   * [HelpKwargs](#wizard_ui_bridge._help.HelpKwargs)
   * [help\_kwargs](#wizard_ui_bridge._help.help_kwargs)
+  * [warn\_deprecated](#wizard_ui_bridge._help.warn_deprecated)
   * [accepts\_keyword](#wizard_ui_bridge._help.accepts_keyword)
 * [wizard\_ui\_bridge.matrix\_cell\_defs](#wizard_ui_bridge.matrix_cell_defs)
   * [\_OrderedValue](#wizard_ui_bridge.matrix_cell_defs._OrderedValue)
     * [\_\_lt\_\_](#wizard_ui_bridge.matrix_cell_defs._OrderedValue.__lt__)
     * [\_\_gt\_\_](#wizard_ui_bridge.matrix_cell_defs._OrderedValue.__gt__)
   * [value\_out\_of\_range](#wizard_ui_bridge.matrix_cell_defs.value_out_of_range)
+  * [has\_time\_zone](#wizard_ui_bridge.matrix_cell_defs.has_time_zone)
   * [check\_bounds](#wizard_ui_bridge.matrix_cell_defs.check_bounds)
+  * [\_check\_typable](#wizard_ui_bridge.matrix_cell_defs._check_typable)
   * [AskCellCommon](#wizard_ui_bridge.matrix_cell_defs.AskCellCommon)
     * [\_\_post\_init\_\_](#wizard_ui_bridge.matrix_cell_defs.AskCellCommon.__post_init__)
   * [AskLabelCell](#wizard_ui_bridge.matrix_cell_defs.AskLabelCell)
@@ -154,6 +157,7 @@
   * [WizardAbort](#wizard_ui_bridge.arg_types.WizardAbort)
   * [WizardPathKind](#wizard_ui_bridge.arg_types.WizardPathKind)
   * [check\_nullable](#wizard_ui_bridge.arg_types.check_nullable)
+  * [check\_choices](#wizard_ui_bridge.arg_types.check_choices)
   * [check\_choice\_args](#wizard_ui_bridge.arg_types.check_choice_args)
   * [check\_multi\_args](#wizard_ui_bridge.arg_types.check_multi_args)
   * [\_check\_selection](#wizard_ui_bridge.arg_types._check_selection)
@@ -177,6 +181,7 @@
   * [live\_validator\_of](#wizard_ui_bridge.form_helpers.live_validator_of)
   * [\_as\_live](#wizard_ui_bridge.form_helpers._as_live)
   * [nullable\_choice](#wizard_ui_bridge.form_helpers.nullable_choice)
+  * [unanswered\_value](#wizard_ui_bridge.form_helpers.unanswered_value)
   * [initial\_answer](#wizard_ui_bridge.form_helpers.initial_answer)
   * [\_starting\_value](#wizard_ui_bridge.form_helpers._starting_value)
   * [answer\_of](#wizard_ui_bridge.form_helpers.answer_of)
@@ -194,6 +199,8 @@
   * [\_need](#wizard_ui_bridge.form_helpers._need)
   * [\_bad\_type](#wizard_ui_bridge.form_helpers._bad_type)
   * [prefilled\_field](#wizard_ui_bridge.form_helpers.prefilled_field)
+  * [kept\_secret](#wizard_ui_bridge.form_helpers.kept_secret)
+  * [typed\_prefill](#wizard_ui_bridge.form_helpers.typed_prefill)
   * [\_start\_a](#wizard_ui_bridge.form_helpers._start_a)
   * [\_start\_b](#wizard_ui_bridge.form_helpers._start_b)
 * [wizard\_ui\_bridge.bridge](#wizard_ui_bridge.bridge)
@@ -228,6 +235,7 @@
   * [NEW\_CELL\_TYPES](#wizard_ui_bridge._parse.NEW_CELL_TYPES)
   * [parse\_float](#wizard_ui_bridge._parse.parse_float)
   * [parse\_date](#wizard_ui_bridge._parse.parse_date)
+  * [\_day\_end](#wizard_ui_bridge._parse._day_end)
   * [parse\_time](#wizard_ui_bridge._parse.parse_time)
   * [parse\_datetime](#wizard_ui_bridge._parse.parse_datetime)
   * [parse\_duration](#wizard_ui_bridge._parse.parse_duration)
@@ -241,6 +249,7 @@
   * [\_TypedCell](#wizard_ui_bridge._parse._TypedCell)
   * [ask\_typed](#wizard_ui_bridge._parse.ask_typed)
   * [\_resolve](#wizard_ui_bridge._parse._resolve)
+  * [\_zone\_error](#wizard_ui_bridge._parse._zone_error)
   * [resolve\_new](#wizard_ui_bridge._parse.resolve_new)
   * [new\_answer](#wizard_ui_bridge._parse.new_answer)
   * [field\_hint](#wizard_ui_bridge._parse.field_hint)
@@ -256,7 +265,6 @@
     * [\_\_init\_\_](#wizard_ui_bridge._table._VarTable.__init__)
     * [step](#wizard_ui_bridge._table._VarTable.step)
     * [\_menu\_help](#wizard_ui_bridge._table._VarTable._menu_help)
-    * [\_accept](#wizard_ui_bridge._table._VarTable._accept)
     * [\_add](#wizard_ui_bridge._table._VarTable._add)
     * [\_delete](#wizard_ui_bridge._table._VarTable._delete)
     * [\_edit](#wizard_ui_bridge._table._VarTable._edit)
@@ -301,6 +309,7 @@
     * [\_update\_resizers](#wizard_ui_bridge._textual_matrix._MatrixApp._update_resizers)
     * [\_settle](#wizard_ui_bridge._textual_matrix._MatrixApp._settle)
     * [\_changed](#wizard_ui_bridge._textual_matrix._MatrixApp._changed)
+    * [\_show\_live](#wizard_ui_bridge._textual_matrix._MatrixApp._show_live)
     * [\_input\_of](#wizard_ui_bridge._textual_matrix._MatrixApp._input_of)
     * [\_validate](#wizard_ui_bridge._textual_matrix._MatrixApp._validate)
     * [\_apply\_disabled](#wizard_ui_bridge._textual_matrix._MatrixApp._apply_disabled)
@@ -344,6 +353,7 @@
     * [run](#wizard_ui_bridge._matrix_console.ConsoleMatrix.run)
     * [\_first\_steps](#wizard_ui_bridge._matrix_console.ConsoleMatrix._first_steps)
     * [\_run\_step](#wizard_ui_bridge._matrix_console.ConsoleMatrix._run_step)
+    * [\_in\_shape](#wizard_ui_bridge._matrix_console.ConsoleMatrix._in_shape)
     * [\_back](#wizard_ui_bridge._matrix_console.ConsoleMatrix._back)
     * [\_ask](#wizard_ui_bridge._matrix_console.ConsoleMatrix._ask)
     * [\_question](#wizard_ui_bridge._matrix_console.ConsoleMatrix._question)
@@ -373,7 +383,10 @@
   * [live\_kwargs](#wizard_ui_bridge._fake.live_kwargs)
   * [\_plan](#wizard_ui_bridge._fake._plan)
   * [\_real\_answer](#wizard_ui_bridge._fake._real_answer)
-  * [\_wrap\_validator](#wizard_ui_bridge._fake._wrap_validator)
+  * [\_real\_answers](#wizard_ui_bridge._fake._real_answers)
+  * [\_Wrapped](#wizard_ui_bridge._fake._Wrapped)
+    * [\_\_init\_\_](#wizard_ui_bridge._fake._Wrapped.__init__)
+    * [\_\_call\_\_](#wizard_ui_bridge._fake._Wrapped.__call__)
   * [\_convert\_prefills](#wizard_ui_bridge._fake._convert_prefills)
   * [\_fake\_guidance](#wizard_ui_bridge._fake._fake_guidance)
 * [wizard\_ui\_bridge.\_table\_matrix](#wizard_ui_bridge._table_matrix)
@@ -391,6 +404,7 @@
   * [\_input\_cell](#wizard_ui_bridge._table_matrix._input_cell)
 * [wizard\_ui\_bridge.\_textual\_widgets](#wizard_ui_bridge._textual_widgets)
   * [\_header\_widgets](#wizard_ui_bridge._textual_widgets._header_widgets)
+  * [plain\_tooltip](#wizard_ui_bridge._textual_widgets.plain_tooltip)
   * [\_default\_index](#wizard_ui_bridge._textual_widgets._default_index)
   * [\_preselected](#wizard_ui_bridge._textual_widgets._preselected)
   * [\_id\_numbers](#wizard_ui_bridge._textual_widgets._id_numbers)
@@ -399,6 +413,7 @@
   * [\_field\_message](#wizard_ui_bridge._textual_widgets._field_message)
   * [\_date\_of](#wizard_ui_bridge._textual_widgets._date_of)
   * [\_calendar\_setup](#wizard_ui_bridge._textual_widgets._calendar_setup)
+  * [\_clamped](#wizard_ui_bridge._textual_widgets._clamped)
   * [\_combined\_text](#wizard_ui_bridge._textual_widgets._combined_text)
 * [wizard\_ui\_bridge.bridge\_helpers](#wizard_ui_bridge.bridge_helpers)
   * [ERASE\_TOKEN](#wizard_ui_bridge.bridge_helpers.ERASE_TOKEN)
@@ -407,8 +422,10 @@
   * [question\_with\_default](#wizard_ui_bridge.bridge_helpers.question_with_default)
   * [text\_answer](#wizard_ui_bridge.bridge_helpers.text_answer)
   * [path\_answer](#wizard_ui_bridge.bridge_helpers.path_answer)
+  * [\_empty\_path](#wizard_ui_bridge.bridge_helpers._empty_path)
   * [\_path\_error](#wizard_ui_bridge.bridge_helpers._path_error)
   * [\_path\_exists](#wizard_ui_bridge.bridge_helpers._path_exists)
+  * [\_invalid\_path](#wizard_ui_bridge.bridge_helpers._invalid_path)
   * [\_path\_must\_exist](#wizard_ui_bridge.bridge_helpers._path_must_exist)
   * [\_path\_must\_not\_exist](#wizard_ui_bridge.bridge_helpers._path_must_not_exist)
   * [\_path\_must\_be\_file](#wizard_ui_bridge.bridge_helpers._path_must_be_file)
@@ -417,6 +434,8 @@
   * [\_yes\_no\_from\_index](#wizard_ui_bridge.bridge_helpers._yes_no_from_index)
   * [\_yes\_no\_from\_text](#wizard_ui_bridge.bridge_helpers._yes_no_from_text)
   * [ask\_yes\_no](#wizard_ui_bridge.bridge_helpers.ask_yes_no)
+  * [check\_table\_rows](#wizard_ui_bridge.bridge_helpers.check_table_rows)
+  * [check\_row\_bounds](#wizard_ui_bridge.bridge_helpers.check_row_bounds)
   * [run\_table](#wizard_ui_bridge.bridge_helpers.run_table)
   * [\_fill\_table](#wizard_ui_bridge.bridge_helpers._fill_table)
   * [fill\_cell](#wizard_ui_bridge.bridge_helpers.fill_cell)
@@ -514,6 +533,7 @@
     * [error](#wizard_ui_bridge._textual_cell.CellInput.error)
     * [settle](#wizard_ui_bridge._textual_cell.CellInput.settle)
     * [take\_change](#wizard_ui_bridge._textual_cell.CellInput.take_change)
+    * [\_content](#wizard_ui_bridge._textual_cell.CellInput._content)
     * [write](#wizard_ui_bridge._textual_cell.CellInput.write)
     * [set\_enabled](#wizard_ui_bridge._textual_cell.CellInput.set_enabled)
     * [wants\_calendar](#wizard_ui_bridge._textual_cell.CellInput.wants_calendar)
@@ -764,10 +784,13 @@ Lay out the tree, the path input and the buttons.
 
 ```python
 @on(Button.Pressed, '#submit')
-def _submit_clicked(_event: Button.Pressed) -> None
+def _submit_clicked(event: Button.Pressed) -> None
 ```
 
 Submit the picked path when the submit button is pressed.
+
+The press is stopped here, so the host form or matrix behind the
+picker does not take it for its own submit button.
 
 <a id="wizard_ui_bridge._path._PickerScreen._cancel_clicked"></a>
 
@@ -775,7 +798,7 @@ Submit the picked path when the submit button is pressed.
 
 ```python
 @on(Button.Pressed, '#cancel')
-def _cancel_clicked(_event: Button.Pressed) -> None
+def _cancel_clicked(event: Button.Pressed) -> None
 ```
 
 Close without changing the field when cancel is pressed.
@@ -1458,6 +1481,12 @@ number of rows, edited through a row-menu interface. Otherwise the
 fixed rows in cells are filled one editable cell at a time. A cell
 that partial_check rejects is asked again until it is accepted.
 
+**Raises**:
+
+- `ValueError` - A row of cells does not hold one cell per column,
+  or a variable number of rows breaks
+  0 <= min_rows <= len(cells) <= max_rows.
+
 <a id="wizard_ui_bridge.console.WizardUiBridgeConsole._ask_raw"></a>
 
 #### \_ask\_raw
@@ -1536,7 +1565,9 @@ Ask one question until the answer is not a request for help.
 The help token shows the help text, or a note that there is none,
 and asks the same question again, with the same re-ask reason. A
 navigation token raises its navigation request. An erasable
-question, one with a start value, lists the erase token too.
+question, one with a start value, lists the erase token too. An
+answer of only whitespace, invisible on a console, is an empty
+answer; a sensitive answer is kept exactly as typed.
 
 <a id="wizard_ui_bridge.console.WizardUiBridgeConsole._emit_question"></a>
 
@@ -1610,17 +1641,21 @@ Raise a navigation request when text is a reserved token.
 #### \_to\_index
 
 ```python
-def _to_index(text: str) -> str | int
+def _to_index(text: str, choices: Sequence[str]) -> str | int
 ```
 
 Map a numeric menu answer to a 0-based index, else keep the text.
+
+Text that names one of choices exactly is kept, so a choice named
+like a number is chosen by its name rather than read as an index.
 
 <a id="wizard_ui_bridge.console._single_index"></a>
 
 #### \_single\_index
 
 ```python
-def _single_index(text: str, nullable: bool, erasable: bool) -> str | int
+def _single_index(text: str, choices: Sequence[str], nullable: bool,
+                  erasable: bool) -> str | int
 ```
 
 Map a single-choice answer, reading 0 as no choice when nullable.
@@ -1945,6 +1980,20 @@ Return help_text as keyword arguments for method, if it takes them.
 A method that takes neither a help_text parameter nor **kwargs gets
 no keyword arguments, and a DeprecationWarning names the method.
 
+<a id="wizard_ui_bridge._help.warn_deprecated"></a>
+
+#### warn\_deprecated
+
+```python
+def warn_deprecated(message: str) -> None
+```
+
+Warn of a deprecated use, naming the caller outside this package.
+
+The warning is attributed to the first line of code outside this
+package on the way here, such as the wizard's call, not to a line of
+this package, so the caller's warning filters apply to it.
+
 <a id="wizard_ui_bridge._help.accepts_keyword"></a>
 
 #### accepts\_keyword
@@ -1954,6 +2003,8 @@ def accepts_keyword(method: Callable[..., object], name: str) -> bool
 ```
 
 Return whether method takes the keyword name, or any **kwargs.
+
+A positional-only parameter of that name cannot be given by keyword.
 
 <a id="wizard_ui_bridge.matrix_cell_defs"></a>
 
@@ -2046,6 +2097,18 @@ def value_out_of_range(value: _OrderedT, minimum: Optional[_OrderedT],
 
 Return whether value lies outside the inclusive bounds.
 
+<a id="wizard_ui_bridge.matrix_cell_defs.has_time_zone"></a>
+
+#### has\_time\_zone
+
+```python
+def has_time_zone(value: object) -> bool
+```
+
+Return whether value is a time or date-time with a time zone.
+
+Python cannot compare such a value with one without a time zone.
+
 <a id="wizard_ui_bridge.matrix_cell_defs.check_bounds"></a>
 
 #### check\_bounds
@@ -2058,6 +2121,20 @@ def check_bounds(minimum: Optional[_OrderedValue],
 ```
 
 Raise ValueError when ordered bounds, default or start disagree.
+
+Each given value must also be one a user can type back: a float must
+be finite and a duration must not be negative. Times and date-times
+must all have a time zone or all have none, so that they compare.
+
+<a id="wizard_ui_bridge.matrix_cell_defs._check_typable"></a>
+
+#### \_check\_typable
+
+```python
+def _check_typable(value: _OrderedValue) -> None
+```
+
+Raise ValueError for a float or duration a user cannot type.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.AskCellCommon"></a>
 
@@ -2087,8 +2164,9 @@ type already tells the bridge which kind of input to show.
   button beside it such as Browse or Pick, and the list of a
   multi-choice cell. On a label cell it is the width at which
   the text wraps. A yes/no check box has no text part, so it
-  ignores the hint. It is keyword-only, and must be at least
-  1, or ValueError is raised.
+  ignores the hint. It is keyword-only, and must be an int of
+  at least 1: any other type, a bool included, raises
+  TypeError, and a smaller int raises ValueError.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.AskCellCommon.__post_init__"></a>
 
@@ -2098,7 +2176,7 @@ type already tells the bridge which kind of input to show.
 def __post_init__() -> None
 ```
 
-Check that a width hint is at least one character.
+Check that a width hint is a whole number of characters.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.AskLabelCell"></a>
 
@@ -2287,7 +2365,7 @@ toggle button.
   start_value is given, and the user can change it.
 - `start_value` - The value the check box or toggle starts with, or
   None to start with the default. Keyword-only. See
-  START_VALUE_DOC.
+  Start value in the module docstring.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.AskYesNoCell.start_or_default"></a>
 
@@ -2837,6 +2915,24 @@ a contradiction and a programming error in the calling code.
 
 - `ValueError` - Both nullable and has_default are True.
 
+<a id="wizard_ui_bridge.arg_types.check_choices"></a>
+
+#### check\_choices
+
+```python
+def check_choices(choices: Sequence[str]) -> None
+```
+
+Raise an error unless choices is a sequence of distinct strings.
+
+A lone string is itself a sequence of strings, so passed where a
+sequence of choices belongs it would offer its characters instead.
+
+**Raises**:
+
+- `TypeError` - choices is a str.
+- `ValueError` - A choice is repeated, so it could not be told apart.
+
 <a id="wizard_ui_bridge.arg_types.check_choice_args"></a>
 
 #### check\_choice\_args
@@ -2848,7 +2944,7 @@ def check_choice_args(choices: Sequence[str],
                       start_value: Optional[str] = None) -> None
 ```
 
-Raise ValueError when single-choice arguments contradict each other.
+Raise an error when single-choice arguments contradict each other.
 
 **Arguments**:
 
@@ -2859,8 +2955,11 @@ Raise ValueError when single-choice arguments contradict each other.
 
 **Raises**:
 
-- `ValueError` - default or start_value is not one of choices, or
-  default is given together with nullable.
+- `TypeError` - choices is a str, see check_choices().
+- `ValueError` - choices repeats a choice, choices is empty while no
+  choice is not allowed, default or start_value is not
+  one of choices, or default is given together with
+  nullable.
 
 <a id="wizard_ui_bridge.arg_types.check_multi_args"></a>
 
@@ -2893,9 +2992,11 @@ start_value follows the same rules as a default.
 
 **Raises**:
 
-- `ValueError` - The bounds cannot be satisfied, or default or
-  start_value names a value that is not a choice, names
-  a choice twice or names more than max_select choices.
+- `TypeError` - choices is a str, see check_choices().
+- `ValueError` - choices repeats a choice, the bounds cannot be
+  satisfied, or default or start_value names a value
+  that is not a choice, names a choice twice or names
+  more than max_select choices.
 
 <a id="wizard_ui_bridge.arg_types._check_selection"></a>
 
@@ -3009,8 +3110,10 @@ different values, such as one settings row per named option.
 
 **Raises**:
 
-- `ValueError` - choices is given and value is neither None nor one
-  of choices.
+- `TypeError` - choices is a str, see check_choices().
+- `ValueError` - choices is given and repeats a choice, is empty while
+  the cell is not nullable, or value is neither None nor
+  one of choices.
 
 <a id="wizard_ui_bridge.arg_types.TableCell.__post_init__"></a>
 
@@ -3020,7 +3123,7 @@ different values, such as one settings row per named option.
 def __post_init__() -> None
 ```
 
-Check that a given value is one of the choices.
+Check that the choices can be told apart and hold the value.
 
 <a id="wizard_ui_bridge.matrix_defs"></a>
 
@@ -3313,6 +3416,19 @@ The base WizardUiBridge.supports_form_field() rejects such a field,
 since a bridge written before ask_choice() took nullable cannot ask
 one. Each bridge in this package supports it.
 
+<a id="wizard_ui_bridge.form_helpers.unanswered_value"></a>
+
+#### unanswered\_value
+
+```python
+def unanswered_value(cell: AskCell) -> Optional[PrefillValueType]
+```
+
+Return the value of an input that fails its own check.
+
+Such an input reads as not answered: an empty list for a
+multi-choice, whose answer always holds a list, and None otherwise.
+
 <a id="wizard_ui_bridge.form_helpers.initial_answer"></a>
 
 #### initial\_answer
@@ -3545,6 +3661,37 @@ choices, is ignored so the field keeps its own start. The prefill
 has already been checked against the field type by valid_prefills()
 or matrix_helpers.valid_cell_prefills(), or is an earlier answer. A
 label cell must not be passed.
+
+<a id="wizard_ui_bridge.form_helpers.kept_secret"></a>
+
+#### kept\_secret
+
+```python
+def kept_secret(
+        cell: AskCell, earlier: Optional[PrefillValueType],
+        value: Optional[PrefillValueType]) -> Optional[PrefillValueType]
+```
+
+Return the answer of a cell asked again, keeping an earlier secret.
+
+A sensitive text cell cannot start with the answer the user gave it
+before stepping back, so an empty answer keeps that earlier answer
+instead of erasing it. Any other answer is returned as it is.
+
+<a id="wizard_ui_bridge.form_helpers.typed_prefill"></a>
+
+#### typed\_prefill
+
+```python
+def typed_prefill(field: AskCell,
+                  value: PrefillValueType) -> Optional[PrefillValueType]
+```
+
+Return the answer value a prefill gives, as if the user typed it.
+
+A prefill that cannot serve as a valid start value, see
+prefilled_field(), fails the field's own check, so like such typed
+input it reads as not answered, see unanswered_value().
 
 <a id="wizard_ui_bridge.form_helpers._start_a"></a>
 
@@ -4028,9 +4175,12 @@ row is the matrix row below it. A read-only cell is a label, and
 an editable cell is a text cell, or a choice cell when it has
 choices, with help_text as its help text, its value as its
 start_value and the nullable of its TableCell. Each row the user
-adds is built from the cells shared by every starting row, as
-bridge_helpers.new_row_template() does, with every column
-editable. A console names each cell by the
+adds below the starting rows is built from the cells shared by
+every starting row, as bridge_helpers.new_row_template() does,
+with every column editable. A starting row the user deletes and
+adds again comes back as that starting row, with its read-only
+cells and its start values, since a matrix builds each row from
+its place in the cell specification. A console names each cell by the
 read-only texts of its row and its column header. A bridge may
 override this method to show its own table widget, and the
 helpers in wizard_ui_bridge.bridge_helpers fill a table one cell
@@ -4090,7 +4240,9 @@ the message.
 
   The complete table as rows of cells, including the read-only
   columns, with one cell per column in each row. Each cell is
-  the final string the user left, or None for an empty cell.
+  the final string the user left; an empty cell is None when
+  nullable or when it has choices, and an empty string for free
+  text otherwise.
 
 **Raises**:
 
@@ -4143,10 +4295,13 @@ first for the whole form, with None, without showing its message,
 and then after each field is answered, passing the current answers
 and the index of the field just answered. It shows the returned
 message and skips asking the fields listed in disable_row_idxs,
-filling them with their start value, default or not-yet-answered
-value instead. Each prefill is offered as the start value of its
+which keep their current answer: the latest answer or prefill,
+else their start value, default or not-yet-answered value. Each
+prefill is applied to the answers at once, as if the user had
+typed it, also to a disabled field, and is the start value of its
 field when that field is asked. WizardBack steps to the previous asked
-field, which starts with the answer the user gave it; from the
+field, which starts with the answer the user gave it (a sensitive
+field keeps it on an empty answer); from the
 first field it propagates so the wizard steps to the previous
 question.
 
@@ -4314,11 +4469,12 @@ In the base implementation the partial validator is called first
 for the whole matrix, then after each cell is answered and after
 each change of shape. Its message is shown when the matrix is not
 valid, its disabled cells are skipped and keep their answers, and
-each prefill is offered as the start value of its cell when that
-cell is asked. A cell asked again after WizardBack starts with the
-answer the user gave it. The message is advisory only: the matrix
-is returned even when it is not valid, so the wizard must check
-the answers.
+each prefill is applied to the answers at once, as if the user had
+typed it, also to a disabled cell, and is the start value of its
+cell when that cell is asked. A cell asked again after WizardBack
+starts with the answer the user gave it. The message is advisory
+only: the matrix is returned even when it is not valid, so the
+wizard must check the answers.
 
 Any serious application or library using GUI, textual, curses or
 web interfaces should override this method to show the whole matrix
@@ -4409,12 +4565,14 @@ def _form_feedback(ask_fields: AskFields, answers: list[AnswerField],
                    starts: dict[int, Optional[PrefillValueType]]) -> set[int]
 ```
 
-Run the validator, show its message, store prefills, return rows.
+Run the validator, show its message, apply prefills, return rows.
 
-Prefills for other rows are validated and kept in starts, so a
-row is offered the value as its start value when it is asked.
-The message is not shown for the first call, with position None,
-when no field has been answered yet.
+Prefills for other rows are validated and applied to the answers
+at once, as if the user had typed them, also to a disabled row.
+They are kept in starts too, so a row is offered the value as its
+start value when it is asked. The message is not shown for the
+first call, with position None, when no field has been answered
+yet.
 
 <a id="wizard_ui_bridge.bridge.WizardUiBridge._ask_field"></a>
 
@@ -4428,7 +4586,9 @@ def _ask_field(field: AskField, position: int,
 Ask one form field with the matching typed ask method.
 
 A field with an entry in starts starts with that value, so the
-user can keep, edit or empty it. The answer refers to field.
+user can keep, edit or empty it; an empty answer to a sensitive
+field keeps its earlier answer, see kept_secret(). The answer
+refers to field.
 
 <a id="wizard_ui_bridge.bridge.WizardUiBridge.error_file"></a>
 
@@ -4637,6 +4797,19 @@ def parse_date(text: str) -> Optional[date]
 
 Return an ISO date from text, or None when not a valid date.
 
+<a id="wizard_ui_bridge._parse._day_end"></a>
+
+#### \_day\_end
+
+```python
+def _day_end(text: str) -> tuple[str, bool]
+```
+
+Return text with a time of 24:00 as 00:00, and whether it was.
+
+People write 24:00 for the end of a day, which is 00:00 of the next
+day. Only some Python versions read it, so it is read here.
+
 <a id="wizard_ui_bridge._parse.parse_time"></a>
 
 #### parse\_time
@@ -4647,6 +4820,8 @@ def parse_time(text: str) -> Optional[time]
 
 Return an ISO time from text, or None when not a valid time.
 
+A time of 24:00 is the same time of day as 00:00.
+
 <a id="wizard_ui_bridge._parse.parse_datetime"></a>
 
 #### parse\_datetime
@@ -4656,6 +4831,8 @@ def parse_datetime(text: str) -> Optional[datetime]
 ```
 
 Return an ISO date-time from text, or None when not valid.
+
+A time of 24:00 is 00:00 of the next day.
 
 <a id="wizard_ui_bridge._parse.parse_duration"></a>
 
@@ -4690,6 +4867,9 @@ def _timedelta_parts(groups: tuple[Optional[str], ...]) -> Optional[timedelta]
 ```
 
 Return a duration built from matched day and clock groups.
+
+Python refuses to convert a run of digits longer than its integer
+string limit, a ValueError, which is as unusable as an overflow.
 
 <a id="wizard_ui_bridge._parse.format_duration"></a>
 
@@ -4788,6 +4968,20 @@ def _resolve(value: Optional[_OrderedT], minimum: Optional[_OrderedT],
 
 Return a parsed value and no error, or None and the reason why.
 
+<a id="wizard_ui_bridge._parse._zone_error"></a>
+
+#### \_zone\_error
+
+```python
+def _zone_error(value: _OrderedValue, minimum: Optional[_OrderedValue],
+                maximum: Optional[_OrderedValue], hint: str) -> Optional[str]
+```
+
+Return why a value cannot be compared with its bounds, or None.
+
+A time with a time zone cannot be compared with one without, so the
+user is asked for a value like the bounds, which all agree on it.
+
 <a id="wizard_ui_bridge._parse.resolve_new"></a>
 
 #### resolve\_new
@@ -4845,8 +5039,9 @@ def value_from_text(field: AskCell, text: str) -> Optional[PrefillValueType]
 Return the typed value of a typed field or cell for widget text.
 
 An empty text yields the field default, matching how the console form
-treats an empty answer. A non-empty text is parsed; unparsable or
-out-of-range text yields None, and the caller reports the error.
+treats an empty answer; a text of only whitespace is empty too. Other
+text is parsed; unparsable or out-of-range text yields None, and the
+caller reports the error.
 
 <a id="wizard_ui_bridge._parse.error_from_text"></a>
 
@@ -4858,8 +5053,9 @@ def error_from_text(field: AskCell, text: str) -> Optional[str]
 
 Return the parse or range error of a typed field's or cell's text.
 
-Empty text is accepted when the field is nullable or has a default,
-and otherwise reports that a value is required.
+Empty text, or text of only whitespace, is accepted when the field is
+nullable or has a default, and otherwise reports that a value is
+required.
 
 <a id="wizard_ui_bridge._parse.fake_field"></a>
 
@@ -4870,6 +5066,9 @@ def fake_field(field: AskField) -> AskTextField
 ```
 
 Return the text field used to fake an unsupported typed field.
+
+It keeps the question, nullable, width hint, default and start value,
+the last two as text, and adds the accepted format to the help.
 
 <a id="wizard_ui_bridge._parse._formatted"></a>
 
@@ -4960,16 +5159,6 @@ def _menu_help() -> str
 ```
 
 Return the explanation of the menu actions and the table help.
-
-<a id="wizard_ui_bridge._table._VarTable._accept"></a>
-
-#### \_accept
-
-```python
-def _accept() -> bool
-```
-
-Accept the table when its row count is within the bounds.
 
 <a id="wizard_ui_bridge._table._VarTable._add"></a>
 
@@ -5420,7 +5609,7 @@ The removal is awaited, so a cell appended later may reuse an id.
 #### \_added
 
 ```python
-def _added(line: Sequence[CellPosition]) -> None
+def _added(line: Sequence[CellPosition], pressed: str) -> None
 ```
 
 Settle an appended row or column, re-validate and focus it.
@@ -5430,15 +5619,16 @@ Settle an appended row or column, re-validate and focus it.
 #### \_reshaped
 
 ```python
-def _reshaped() -> None
+def _reshaped(pressed: str) -> None
 ```
 
 Update the resize buttons and re-validate the whole matrix.
 
-The focus stays on the resize button the user just pressed, unless
-an appended row or column takes it. A button disabled at its
-bound cannot keep the focus, so it passes to the first enabled
-input, as when the matrix is first shown.
+The focus stays on the resize button the user just pressed, the
+id pressed, unless an appended row or column takes it. A button
+disabled at its bound cannot keep the focus, so it passes to the
+first enabled input, as when the matrix is first shown, and not to
+whichever widget Textual moves it to.
 
 <a id="wizard_ui_bridge._textual_matrix._MatrixApp._allowed"></a>
 
@@ -5481,6 +5671,22 @@ def _changed(widget_id: Optional[str]) -> None
 React to a cell change with live feedback and cell enabling.
 
 Typing the '?' token into a date cell opens its calendar.
+
+<a id="wizard_ui_bridge._textual_matrix._MatrixApp._show_live"></a>
+
+#### \_show\_live
+
+```python
+def _show_live(changed: Optional[CellPosition],
+               message: Optional[str]) -> None
+```
+
+Report an edited cell's own error, else the validator message.
+
+The changed cell comes first, then the other cells the user has
+edited, in matrix order, so a cell keeps its error until it is
+fixed, also when a prefill or a resize changes another cell. A
+cell disabled by the validator is skipped, as on submit.
 
 <a id="wizard_ui_bridge._textual_matrix._MatrixApp._input_of"></a>
 
@@ -5654,6 +5860,9 @@ def _shift(year: int, month: int, action: str) -> tuple[int, int]
 
 Return the year and month reached by one navigation action.
 
+A step that would leave the supported date range stays on the month
+shown, so the view never wraps around to the other end of a year.
+
 <a id="wizard_ui_bridge._calendar._CalendarScreen"></a>
 
 ## \_CalendarScreen Objects
@@ -5757,6 +5966,9 @@ async def _pressed(event: Button.Pressed) -> None
 ```
 
 Route a button press to navigation, a day, or cancel.
+
+The press is stopped here, so a host behind the modal screen never
+takes it for a press of one of its own buttons.
 
 <a id="wizard_ui_bridge._calendar._CalendarScreen.action_cancel"></a>
 
@@ -5913,13 +6125,16 @@ cell that can still be asked, also from a menu, and propagates from the
 first cell. The cells passed on the way back are walked again, so a cell
 skipped as disabled is asked if it is enabled by then, as in the base
 WizardUiBridge.ask_form(). A cell asked again starts with the answer the
-user gave it.
+user gave it; a sensitive cell, which cannot show it, keeps it on an
+empty answer.
 
 A partial validator gets each answered cell, and the whole matrix after
 a shape change; its message is shown when the matrix is not valid, its
-disabled cells are skipped, and each prefill becomes the start value of
-its cell when that cell is asked, so a nullable cell stays nullable. The
-message is advisory only: the wizard checks the returned answers.
+disabled cells are skipped, and each prefill is applied to the answers
+at once, as if the user had typed it, also to a disabled cell. It is the
+start value of its cell when that cell is asked, so a nullable cell
+stays nullable. The message is advisory only: the wizard checks the
+returned answers.
 
 <a id="wizard_ui_bridge._matrix_console._Line"></a>
 
@@ -6000,6 +6215,19 @@ Run one step, putting any steps it leads to first in todo.
 
 A cell that is not an enabled input cell is passed without asking.
 
+<a id="wizard_ui_bridge._matrix_console.ConsoleMatrix._in_shape"></a>
+
+#### \_in\_shape
+
+```python
+def _in_shape(passed: list[CellPosition]) -> list[CellPosition]
+```
+
+Return the passed cells that a resize has not deleted.
+
+Only they can be stepped back to, so stepping back never reaches
+a deleted cell, nor one appended again in its place.
+
 <a id="wizard_ui_bridge._matrix_console.ConsoleMatrix._back"></a>
 
 #### \_back
@@ -6027,7 +6255,9 @@ def _ask(position: CellPosition) -> None
 
 Ask one input cell, store its answer and run the validator.
 
-The cell starts with its latest answer or prefill, if it has one.
+The cell starts with its latest answer or prefill, if it has one;
+an empty answer to a sensitive cell keeps its earlier answer, see
+form_helpers.kept_secret().
 
 <a id="wizard_ui_bridge._matrix_console.ConsoleMatrix._question"></a>
 
@@ -6122,7 +6352,7 @@ Return whether a line of the current shape has an input cell.
 def _askable(position: CellPosition) -> bool
 ```
 
-Return whether a cell is an enabled input cell of the shape.
+Return whether a cell is an enabled input cell.
 
 <a id="wizard_ui_bridge._matrix_console.ConsoleMatrix._validate"></a>
 
@@ -6135,6 +6365,7 @@ def _validate(changed: Optional[CellPosition], quiet: bool = False) -> None
 Run the partial validator, if any, and keep what it returns.
 
 Its message is shown when the matrix is not valid, unless quiet.
+Each prefill is applied to the answers and kept as a start value.
 
 <a id="wizard_ui_bridge._matrix_console.ConsoleMatrix._reshape"></a>
 
@@ -6239,11 +6470,14 @@ field, a wrapping validator parses the text and guides the user to a
 convertible value, and the text answers are converted back to the
 requested typed answers.
 
-The whole form is shown once by the bridge's own ask_form(), so the user
-still sees and edits every field together. The parsing, formatting and
-range messages are shared with the console and Textual forms through the
-wizard_ui_bridge._parse module, so the faked fields accept exactly the
-same text.
+The whole form is shown by the bridge's own ask_form(), so the user still
+sees and edits every field together. A bridge may let a form through
+while its validator objects, so when an enabled faked field comes back
+with text that cannot be converted, the form is asked again, every field
+starting with the answer just given and the parse error as the reason.
+The parsing, formatting and range messages are shared with the console
+and Textual forms through the wizard_ui_bridge._parse module, so the
+faked fields accept exactly the same text.
 
 The bridge's ask_form() gets the validator as live_validator, or, with a
 DeprecationWarning, as partial_validator when it was written before
@@ -6346,21 +6580,59 @@ def _real_answer(field: AskField, is_fake: bool,
 
 Return the answer of a field, converting a faked text answer.
 
-<a id="wizard_ui_bridge._fake._wrap_validator"></a>
+Empty text gives the field default, and text that cannot be
+converted gives no value, see _parse.value_from_text().
 
-#### \_wrap\_validator
+<a id="wizard_ui_bridge._fake._real_answers"></a>
+
+#### \_real\_answers
 
 ```python
-def _wrap_validator(fields: list[AskField], is_fake: list[bool],
-                    caller: Optional[LiveFormValidator]) -> LiveFormValidator
+def _real_answers(fields: list[AskField], is_fake: list[bool],
+                  answers: AnswerFields) -> AnswerFields
 ```
 
-Return a validator over faked answers wrapping the caller's one.
+Return the answers of the fields, converting the faked ones.
+
+<a id="wizard_ui_bridge._fake._Wrapped"></a>
+
+## \_Wrapped Objects
+
+```python
+class _Wrapped()
+```
+
+A validator over faked answers wrapping the caller's one.
 
 It converts the faked text answers back to typed answers for the
-caller, converts the caller's typed prefills to text for the faked
+caller, checks the caller's typed prefills against the requested
+fields as valid_prefills() does, converts them to text for the faked
 rows, and blocks submit while any enabled faked field holds text that
-cannot be converted.
+cannot be converted. It keeps the rows the caller last disabled, so
+the returned answers can be checked the same way; a bridge that never
+calls it never disabled a row.
+
+<a id="wizard_ui_bridge._fake._Wrapped.__init__"></a>
+
+#### \_\_init\_\_
+
+```python
+def __init__(fields: list[AskField], is_fake: list[bool],
+             caller: Optional[LiveFormValidator]) -> None
+```
+
+Keep the requested fields, which are faked, and the caller.
+
+<a id="wizard_ui_bridge._fake._Wrapped.__call__"></a>
+
+#### \_\_call\_\_
+
+```python
+def __call__(answers: AnswerFields,
+             changed: Optional[int]) -> PartFormValidationResult
+```
+
+Validate the shown answers as the caller's validator would.
 
 <a id="wizard_ui_bridge._fake._convert_prefills"></a>
 
@@ -6371,7 +6643,7 @@ def _convert_prefills(is_fake: list[bool],
                       prefills: PrefillValues) -> PrefillValues
 ```
 
-Return prefills with faked rows' typed values turned into text.
+Return checked prefills with faked rows' values turned into text.
 
 <a id="wizard_ui_bridge._fake._fake_guidance"></a>
 
@@ -6397,7 +6669,10 @@ and each table row is the matrix row below it, so table row r is matrix
 row r + 1. A read-only cell of a starting row is a label, and an editable
 cell is a text cell, or a choice cell when it has choices. The last row
 of the cell specification is bridge_helpers.new_row_template() with every
-column editable, and the matrix repeats it for each row the user appends.
+column editable, and the matrix repeats it for each row the user appends
+below the starting rows. A matrix builds each row from its place in the
+specification, so a starting row that is deleted and appended again is
+that starting row again, with its labels and start values.
 
 A TableCell separates the value an input starts with from what an empty
 cell means, and so does an Ask*Cell: the value of an editable TableCell
@@ -6598,6 +6873,18 @@ def _header_widgets(messages: list[str], question: str) -> Iterator[Static]
 
 Yield one static line per message and one for the question.
 
+The texts are shown as they are, not as Textual markup.
+
+<a id="wizard_ui_bridge._textual_widgets.plain_tooltip"></a>
+
+#### plain\_tooltip
+
+```python
+def plain_tooltip(text: Optional[str]) -> Optional[Text]
+```
+
+Return a help text as a tooltip shown as it is, not as markup.
+
 <a id="wizard_ui_bridge._textual_widgets._default_index"></a>
 
 #### \_default\_index
@@ -6688,7 +6975,20 @@ Return the calendar seed date and its inclusive day bounds.
 
 A date-time field's or cell's bounds are its date parts, so the
 calendar offers the acceptable days and the input validates the exact
-date-time.
+date-time. The seed is the typed date, else the default, else today
+moved within the bounds, so an empty input opens on a month with days
+to pick.
+
+<a id="wizard_ui_bridge._textual_widgets._clamped"></a>
+
+#### \_clamped
+
+```python
+def _clamped(day: date, minimum: Optional[date],
+             maximum: Optional[date]) -> date
+```
+
+Return day, moved to the nearer bound when it lies outside them.
 
 <a id="wizard_ui_bridge._textual_widgets._combined_text"></a>
 
@@ -6786,6 +7086,20 @@ def path_answer(
 
 Return whether a path answer is final, its value, and retry reason.
 
+Whitespace around the text is dropped, so text of only whitespace is
+an empty answer, and a leading ~ stands for the home directory.
+
+<a id="wizard_ui_bridge.bridge_helpers._empty_path"></a>
+
+#### \_empty\_path
+
+```python
+def _empty_path(
+        options: PathAskOptions) -> tuple[bool, Optional[Path], Optional[str]]
+```
+
+Return what an empty path answer gives: default, None or re-ask.
+
 <a id="wizard_ui_bridge.bridge_helpers._path_error"></a>
 
 #### \_path\_error
@@ -6805,6 +7119,18 @@ def _path_exists(path: Path) -> tuple[bool, Optional[str]]
 ```
 
 Return whether path exists, or an error for an unusable path.
+
+No file system accepts a NUL character in a path.
+
+<a id="wizard_ui_bridge.bridge_helpers._invalid_path"></a>
+
+#### \_invalid\_path
+
+```python
+def _invalid_path(error: Exception) -> str
+```
+
+Return the reason a path is unusable, as one sentence.
 
 <a id="wizard_ui_bridge.bridge_helpers._path_must_exist"></a>
 
@@ -6891,6 +7217,32 @@ Re-ask through reader until a yes/no answer is understood.
 
 With a start value an empty answer keeps it, and the erase token
 gives the default.
+
+<a id="wizard_ui_bridge.bridge_helpers.check_table_rows"></a>
+
+#### check\_table\_rows
+
+```python
+def check_table_rows(columns: Sequence[TableColumn],
+                     cells: Sequence[Sequence[TableCell]]) -> None
+```
+
+Raise ValueError unless each row of cells has a cell per column.
+
+<a id="wizard_ui_bridge.bridge_helpers.check_row_bounds"></a>
+
+#### check\_row\_bounds
+
+```python
+def check_row_bounds(rows: int, min_rows: Optional[int],
+                     max_rows: Optional[int]) -> None
+```
+
+Raise ValueError when a variable-row table's bounds are unusable.
+
+The rows are variable when both min_rows and max_rows are given, and
+then 0 <= min_rows <= rows <= max_rows must hold, rows being the
+number of starting rows.
 
 <a id="wizard_ui_bridge.bridge_helpers.run_table"></a>
 
@@ -7208,6 +7560,8 @@ def _multi_labels(answer: str | int, choices: Sequence[str],
 
 Map a multi-choice answer to chosen labels, or None to re-ask.
 
+An answer naming no choice, only commas and whitespace, is empty.
+
 <a id="wizard_ui_bridge.bridge_helpers._tokens_to_labels"></a>
 
 #### \_tokens\_to\_labels
@@ -7229,6 +7583,9 @@ def match_token(token: str, choices: Sequence[str],
 ```
 
 Map one menu index or name to a choice, or None when no match.
+
+A token naming a choice exactly is that choice, also when it looks
+like an index, such as a choice named '3'.
 
 <a id="wizard_ui_bridge.bridge_helpers._best_match"></a>
 
@@ -7628,7 +7985,11 @@ built while the app is running.
 def on_mount() -> None
 ```
 
-Size the grid, validate it, focus the first field, not the scroll.
+Size the grid, validate it, focus the first enabled field.
+
+The focus goes to the submit button instead when the validator
+disables every field or the form has none, never to the scroll
+around the fields.
 
 The validator is called for the whole form, with None, to disable
 the rows that start irrelevant and write any prefills, but its
@@ -7713,9 +8074,12 @@ edits (live) its prefills too, which are ignored on submit.
 def _show_live(index: int, validator_message: str) -> None
 ```
 
-Report the changed field's own error, else the validator's.
+Report an edited field's own error, else the validator's.
 
-A field disabled by the validator is skipped, as on submit, so an
+The changed field comes first, then the other fields the user has
+edited, in form order, so a field keeps its error until it is
+fixed, also when a prefill changes another field. A field
+disabled by the validator is skipped, as on submit, so an
 irrelevant field never blocks the user with its own error. This
 gives a path, integer, choice or multi-choice field the same
 immediate feedback while editing that the console bridge gives by
@@ -8151,8 +8515,10 @@ def value() -> Optional[PrefillValueType]
 Return the current answer value read from the input.
 
 An empty input gives the default, None when nullable, or an empty
-string for text. Text that is not a valid answer gives None, and
-error() tells why.
+string for text. An input that fails its own check, such as text
+that is not a valid answer or too few chosen items, reads as not
+answered (see form_helpers.unanswered_value()), and error() tells
+why.
 
 <a id="wizard_ui_bridge._textual_cell.CellInput.answer"></a>
 
@@ -8182,7 +8548,7 @@ Return the input's own validation error, or None when valid.
 def settle() -> None
 ```
 
-Record the current answer and error as seen, once mounted.
+Record what the input holds as seen, once mounted.
 
 <a id="wizard_ui_bridge._textual_cell.CellInput.take_change"></a>
 
@@ -8192,11 +8558,23 @@ Record the current answer and error as seen, once mounted.
 def take_change() -> bool
 ```
 
-Return whether the answer or error changed since last seen.
+Return whether what the input holds changed since last seen.
 
-The current answer and error are recorded as seen, so an event
-that only repeats them, such as the one Textual posts when the
-input is mounted, is not taken as a change.
+What it holds now is recorded as seen, so an event that only
+repeats it, such as the one Textual posts when the input is
+mounted, is not taken as a change. The content is compared, not
+the answer, since different text can give the same answer and
+error, such as an empty and an unreadable integer.
+
+<a id="wizard_ui_bridge._textual_cell.CellInput._content"></a>
+
+#### \_content
+
+```python
+def _content() -> object
+```
+
+Return what the input holds: its text, choice or selection.
 
 <a id="wizard_ui_bridge._textual_cell.CellInput.write"></a>
 
@@ -8423,6 +8801,8 @@ def _int_error(cell: AskIntCell, text: str) -> Optional[str]
 ```
 
 Return the integer input's validation error, or None.
+
+Text of only whitespace is empty.
 
 <a id="wizard_ui_bridge._textual_cell._set_multi"></a>
 

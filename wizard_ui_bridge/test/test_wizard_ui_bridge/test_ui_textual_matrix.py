@@ -11,6 +11,7 @@ table asked through it in those of test_ui_textual_table.py.
 # pylint: disable=protected-access
 
 from datetime import date
+from pathlib import Path
 from typing import Optional
 import pytest
 from textual.pilot import Pilot
@@ -18,14 +19,15 @@ from textual.widgets import Button, Input, Static
 from wizard_ui_bridge import AnswerCells, AskCell, CellPosition, \
     MatrixDimensions, PartMatrixValidationRes, PathAskOptions, \
     PrefillCellValues, AskLabelCell, AskTextCell, AskYesNoCell, \
-    AskChoiceCell, AskPathCell, AskDateCell, AnswerIntCell, AnswerTextCell, \
-    AnswerYesNoCell, WizardBack
+    AskChoiceCell, AskPathCell, AskDateCell, AskIntCell, AskMultiChoiceCell, \
+    AnswerIntCell, AnswerMultiChoiceCell, AnswerPathCell, AnswerTextCell, \
+    AnswerYesNoCell, WizardBack, WizardCancelLevel
 from wizard_ui_bridge._calendar import _CalendarScreen
 from wizard_ui_bridge._path import _PickerScreen
 from wizard_ui_bridge._textual_matrix import _MatrixApp
 from .textual_matrix_support import HOURS, POS, Recorder, \
     focused_id, matrix_request, run_matrix, status, type_in
-from .ui_textual_support import _CannedBridge
+from .ui_textual_support import MARKUP, _CannedBridge, tooltip_text
 
 
 async def _read(app: _MatrixApp, _pilot: Pilot[AnswerCells]) -> AnswerCells:
@@ -95,7 +97,7 @@ def test_matrix_tooltips() -> None:
     async def script(app: _MatrixApp,
                      _pilot: Pilot[AnswerCells]) -> list[object]:
         """Read the tooltip of each cell."""
-        return [app.query_one(f'#cell_{row}_{column}').tooltip
+        return [tooltip_text(app.query_one(f'#cell_{row}_{column}'))
                 for row, column in ((0, 0), (0, 1), (1, 0), (1, 1))]
     found = run_matrix(matrix_request(cells, MatrixDimensions.fixed(2, 2)),
                        script)[1]
@@ -373,3 +375,146 @@ def test_matrix_nav_key() -> None:
     app = run_matrix(matrix_request(), script)[0]
     assert app.return_value is None
     assert app.nav is WizardBack
+
+
+def test_matrix_picker_submit(tmp_path: Path) -> None:
+    """The picker's Submit fills its cell only; the matrix stays open.
+
+    Typing in the picker's own path input is not a change of a cell, so
+    the validator is not called for it. The matrix is submitted with a
+    click on its own submit button.
+    """
+    validator = Recorder(PartMatrixValidationRes(True, ''))
+    path_cell = AskPathCell(None, PathAskOptions())
+    cells: list[list[AskCell]] = [[path_cell, AskIntCell(None, default=3)]]
+    request = matrix_request(cells, MatrixDimensions.fixed(1, 2), validator)
+    picked = tmp_path / 'x.csv'
+
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> list[object]:
+        """Pick a path, read the state, then submit the matrix."""
+        await pilot.click('#browse_0_0')
+        await pilot.pause()
+        app.screen.query_one('#path_input', Input).value = str(picked)
+        await pilot.pause()
+        await pilot.click(app.screen.query_one('#submit', Button))
+        await pilot.pause()
+        found: list[object] = [app.return_value, type(app.screen),
+                               list(validator.calls)]
+        await pilot.click('#submit')
+        await pilot.pause()
+        return found
+    app, found = run_matrix(request, script)
+    assert found[0] is None
+    assert found[1] is not _PickerScreen
+    assert found[2] == [None, POS(0, 0)]
+    assert app.return_value is not None
+    assert app.return_value[0][0] == AnswerPathCell(path_cell, picked)
+
+
+_TAGS = AskMultiChoiceCell('Pick tags.', ('a', 'b', 'c'), min_select=1)
+
+
+def test_matrix_multi_choice() -> None:
+    """A multi-choice cell blocks submit until enough items are chosen.
+
+    Toggling an item is a change of the cell, which the validator gets.
+    """
+    validator = Recorder(PartMatrixValidationRes(True, ''))
+    cells: list[list[AskCell]] = [[AskLabelCell('Tags'), _TAGS]]
+    request = matrix_request(cells, MatrixDimensions.fixed(1, 2), validator)
+
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> list[object]:
+        """Submit empty, then choose the first item and submit."""
+        await pilot.press('ctrl+s')
+        await pilot.pause()
+        found: list[object] = [status(app), focused_id(app)]
+        await pilot.press('space')
+        await pilot.pause()
+        await pilot.press('ctrl+s')
+        return found
+    app, found = run_matrix(request, script)
+    assert found == ['Tags / Column 2: Please select at least 1.',
+                     'cell_0_1']
+    assert POS(0, 1) in validator.calls
+    assert app.return_value is not None
+    assert app.return_value[0][1] == AnswerMultiChoiceCell(_TAGS, ['a'])
+
+
+def test_matrix_nav_cancel() -> None:
+    """ctrl+o on the matrix screen records a cancel request and exits."""
+    async def script(_app: _MatrixApp, pilot: Pilot[AnswerCells]) -> None:
+        """Press the cancel-level key."""
+        await pilot.press('ctrl+o')
+    app = run_matrix(matrix_request(), script)[0]
+    assert app.return_value is None
+    assert app.nav is WizardCancelLevel
+
+
+def test_submit_last_changed() -> None:
+    """Submit passes the validator the cell the user changed last."""
+    validator = Recorder(PartMatrixValidationRes(True, ''))
+
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> None:
+        """Change a cell, then submit."""
+        await type_in(app, pilot, (1, 2), '5')
+        await pilot.press('ctrl+s')
+    app = run_matrix(matrix_request(validator=validator), script)[0]
+    assert app.return_value is not None
+    assert validator.calls == [None, POS(1, 2), POS(1, 2)]
+
+
+def test_prefill_off_cell() -> None:
+    """A prefill aimed at a disabled cell is still written into it."""
+    validator = Recorder(PartMatrixValidationRes(
+        True, '', disable_cells=(POS(2, 2),),
+        prefill_values=((POS(2, 2), 4),)))
+
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> list[object]:
+        """Read the disabled cell."""
+        _ = pilot
+        cell = app.query_one('#cell_2_2', Input)
+        return [cell.disabled, cell.value]
+    found = run_matrix(matrix_request(validator=validator), script)[1]
+    assert found == [True, '4']
+
+
+def test_matrix_status_plain() -> None:
+    """A validator message is shown as it is, not as markup."""
+    validator = Recorder(PartMatrixValidationRes(False, MARKUP))
+
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> str:
+        """Change a cell to show the message."""
+        await type_in(app, pilot, (1, 1), '5')
+        return status(app)
+    assert run_matrix(matrix_request(validator=validator), script)[1] == \
+        MARKUP
+
+
+def _prefill_on_change(answers: AnswerCells, changed: Optional[CellPosition]
+                       ) -> PartMatrixValidationRes:
+    """Prefill Tuesday of Alice once her Monday is changed."""
+    _ = answers
+    prefill: PrefillCellValues = ((POS(1, 2), 5),) \
+        if changed == POS(1, 1) else ()
+    return PartMatrixValidationRes(True, '', prefill_values=prefill)
+
+
+def test_error_after_prefill() -> None:
+    """A cell keeps its own error while a prefill it causes lands.
+
+    The prefilled cell reports its change after the invalid one, which
+    must not wipe the error of the cell the user is still fixing.
+    """
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> list[object]:
+        """Make Monday invalid and read the status."""
+        await type_in(app, pilot, (1, 1), 'x')
+        await pilot.pause()
+        framed = app.query_one('#cell_1_1').has_class('cell_error')
+        return [status(app), framed, app.query_one('#cell_1_2', Input).value]
+    request = matrix_request(validator=_prefill_on_change)
+    found = run_matrix(request, script)[1]
+    assert found == ['Alice / Mon: Please enter an integer.', True, '5']

@@ -199,10 +199,28 @@ class _OldBridge(WizardUiBridgeConsole):
 
 
 def test_old_bridge_works() -> None:
-    """The base ask_int() still works on a bridge without help_text."""
+    """The base ask_int() still works on a bridge without help_text.
+
+    The warning names the line that asked, here in this test, not a line
+    of the package, so the warning filters of the caller apply to it.
+    """
     bridge = _OldBridge(StringIO(), StringIO('7\n'), StringIO())
-    with pytest.warns(DeprecationWarning, match='_OldBridge.ask_text'):
+    with pytest.warns(DeprecationWarning,
+                      match='_OldBridge.ask_text') as record:
         assert bridge.ask_int('Q', help_text=_HELP) == 7
+    assert record[0].filename == __file__
+
+
+def _positional_help(question: str, help_text: Optional[str] = None,
+                     /) -> None:
+    """Take help_text only by position, as no ask method may."""
+    _ = (question, help_text)
+
+
+def test_kwargs_positional() -> None:
+    """A positional-only help_text cannot take the help by keyword."""
+    with pytest.warns(DeprecationWarning, match='_positional_help'):
+        assert not help_kwargs(_positional_help, _HELP)
 
 
 def test_old_reader_works() -> None:

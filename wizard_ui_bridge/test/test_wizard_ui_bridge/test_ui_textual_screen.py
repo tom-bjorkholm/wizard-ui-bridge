@@ -14,10 +14,12 @@ back to the wizard.
 import asyncio
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import pytest
-from textual.widgets import Button, DirectoryTree, Input
+from textual.widget import Widget
+from textual.widgets import Button, DirectoryTree, Input, OptionList, \
+    SelectionList, Static
 
 from wizard_ui_bridge import AskPathField, PathAskOptions, WizardAbort, \
     WizardBack, WizardCancelLevel, WizardNavigation, WizardPathKind
@@ -25,9 +27,11 @@ from wizard_ui_bridge.textual_bridge import _ChoiceApp, _FormApp, \
     _MultiApp, _PathApp, _TextApp
 from wizard_ui_bridge._textual_widgets import \
     _default_index, _preselected
+from wizard_ui_bridge._textual_nav import _NavApp
 from wizard_ui_bridge._path import _PickerScreen, \
     _PathPick, _selection_text, _start_dir
-from .ui_textual_support import drive, open_picker, _CannedBridge, _submitted
+from .ui_textual_support import MARKUP, drive, open_picker, shown_text, \
+    _CannedBridge, _submitted
 
 
 def test_text_returns_typed() -> None:
@@ -445,7 +449,11 @@ def test_path_tree_selects(tmp_path: Path) -> None:
     ('submit', False), ('cancel', True)])
 def test_picker_buttons(tmp_path: Path, button_id: str,
                         keeps_default: bool) -> None:
-    """The picker Submit returns the pick; Cancel keeps the default."""
+    """The picker Submit returns the pick; Cancel keeps the default.
+
+    Either button closes only the picker: the form behind it stays open
+    until its own submit button is pressed.
+    """
     target = tmp_path / 'out.csv'
     picked = tmp_path / 'picked.csv'
     field = AskPathField('File', None, PathAskOptions(default=target))
@@ -456,6 +464,8 @@ def test_picker_buttons(tmp_path: Path, button_id: str,
             screen = await open_picker(pilot, str(picked))
             await pilot.click(screen.query_one(f'#{button_id}', Button))
             await pilot.pause()
+            assert app.return_value is None
+            assert app.screen is not screen
             await pilot.click('#submit')
     asyncio.run(scenario())
     assert _submitted(app)[0].value == (target if keeps_default else picked)
@@ -480,3 +490,35 @@ def test_start_dir_unusable(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_start_dir_no_parent(tmp_path: Path) -> None:
     """A default under a missing parent roots the tree at cwd."""
     assert _start_dir(tmp_path / 'missing' / 'child') == Path.cwd()
+
+
+def test_header_plain() -> None:
+    """Messages and the question are shown as they are, not as markup."""
+    app = _TextApp(MARKUP, [MARKUP])
+
+    async def scenario() -> list[str]:
+        async with app.run_test():
+            return [str(static.render()) for static in app.query(Static)]
+    assert asyncio.run(scenario())[:2] == [MARKUP, MARKUP]
+
+
+@pytest.mark.parametrize('make, widget_type', [
+    (lambda: _ChoiceApp('q', [MARKUP, 'b'], 0, []), OptionList),
+    (lambda: _MultiApp('q', [MARKUP, 'b'], [], 0, None, []), SelectionList)])
+def test_choices_plain(make: Callable[[], _NavApp[object]],
+                       widget_type: type[Widget]) -> None:
+    """A choice is listed as it is, not as markup."""
+    app = make()
+
+    async def scenario() -> str:
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            return shown_text(app.query_one(widget_type))
+    assert MARKUP in asyncio.run(scenario())
+
+
+def test_multi_max() -> None:
+    """The multi screen refuses to submit above the maximum count."""
+    app = _MultiApp('q', ['a', 'b', 'c'], [0, 1], 0, 1, [])
+    driven = drive(app, ['ctrl+s', 'space', 'ctrl+s'])
+    assert driven.return_value == [1]

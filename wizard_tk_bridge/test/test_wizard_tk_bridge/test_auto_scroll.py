@@ -6,10 +6,13 @@
 
 import tkinter as tk
 from tkinter import ttk
+from types import SimpleNamespace
+from typing import cast
 import pytest
 from wizard_tk_bridge.auto_scroll import NOTCH_DELTA, TOUCHPAD_EVENT, \
-    auto_hide, bind_wheel, _own_wheel, _scroll, _touchpad_steps, \
-    _wheel_amount, _wheel_area, _wheel_delta
+    WHEEL_EVENTS, X11_WHEEL_EVENTS, auto_hide, bind_wheel, _own_wheel, \
+    _scroll, _touchpad_steps, _wheel_amount, _wheel_area, _wheel_delta, \
+    _wheel_events
 from .gui_test_helpers import find_widgets, gui_root
 
 SCROLL_REGION = (0, 0, 500, 500)
@@ -56,6 +59,19 @@ def touchpad_over(widget: tk.Misc, sideways: int, downward: int) -> None:
     widget.event_generate(TOUCHPAD_EVENT,
                           delta=(sideways << 16) | (downward & 0xffff))
     widget.update()
+
+
+def windowing(system: str) -> tk.Misc:
+    """Return a stand-in widget whose Tk runs on the windowing system.
+
+    The windowing system of a real Tk cannot be chosen, so the stand-in
+    answers the one query the code under test asks its interpreter.
+    """
+    def call(*args: str) -> str:
+        """Answer the windowing system query."""
+        assert args == ('tk', 'windowingsystem')
+        return system
+    return cast(tk.Misc, SimpleNamespace(tk=SimpleNamespace(call=call)))
 
 
 def scroll_area(root: tk.Tk) -> tk.Canvas:
@@ -129,6 +145,48 @@ def test_wheel_amount(delta: int) -> None:
         assert amount == -_wheel_amount(root, -delta)
         assert (amount < 0.0) is (delta > 0)
         assert abs(_wheel_amount(root, 2 * delta)) > abs(amount)
+
+
+@pytest.mark.parametrize('version,system,delta,expected', [
+    (9.0, 'aqua', NOTCH_DELTA, -3.0), (9.0, 'x11', -NOTCH_DELTA, 3.0),
+    (9.0, 'win32', 20, -0.5), (8.6, 'aqua', 1, -1), (8.6, 'aqua', -3, 3),
+    (8.6, 'x11', NOTCH_DELTA, -1), (8.6, 'win32', -2 * NOTCH_DELTA, 2),
+    (8.6, 'win32', NOTCH_DELTA // 2, 0)])
+def test_wheel_units(monkeypatch: pytest.MonkeyPatch, version: float,
+                     system: str, delta: int, expected: float) -> None:
+    """Test the units of one wheel event on each Tk and windowing system.
+
+    Tk 9 scrolls three units for one notch of 120 and a fraction for a
+    finer step, while Tk 8.6 scrolls one whole unit per notch, which is 1
+    on macOS and 120 elsewhere, and nothing for less than a notch.
+    """
+    monkeypatch.setattr(tk, 'TkVersion', version)
+    assert _wheel_amount(windowing(system), delta) == expected
+
+
+@pytest.mark.parametrize('version,system,x11_buttons', [
+    (8.6, 'x11', True), (8.6, 'aqua', False), (8.6, 'win32', False),
+    (9.0, 'x11', False), (9.0, 'aqua', False), (9.0, 'win32', False)])
+def test_wheel_events(monkeypatch: pytest.MonkeyPatch, version: float,
+                      system: str, x11_buttons: bool) -> None:
+    """Test the wheel buttons are bound only for X11 with Tk 8.6.
+
+    Tk 9 sends a wheel event on X11 too, and gives buttons 4 and 5 to
+    the side buttons of a mouse, which must not scroll the area.
+    """
+    monkeypatch.setattr(tk, 'TkVersion', version)
+    expected = {**WHEEL_EVENTS, **X11_WHEEL_EVENTS} if x11_buttons \
+        else WHEEL_EVENTS
+    assert _wheel_events(windowing(system)) == expected
+
+
+def test_touchpad_unbound(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test Tk 8.6, which has no touchpad event, binds only the wheel."""
+    monkeypatch.setattr(tk, 'TkVersion', 8.6)
+    with gui_root() as root:
+        scroll_area(root)
+        assert '<MouseWheel>' in root.bind()
+        assert TOUCHPAD_EVENT not in root.bind()
 
 
 @pytest.mark.parametrize('axis', ['x', 'y'])

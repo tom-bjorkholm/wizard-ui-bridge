@@ -8,7 +8,10 @@ and each table row is the matrix row below it, so table row r is matrix
 row r + 1. A read-only cell of a starting row is a label, and an editable
 cell is a text cell, or a choice cell when it has choices. The last row
 of the cell specification is bridge_helpers.new_row_template() with every
-column editable, and the matrix repeats it for each row the user appends.
+column editable, and the matrix repeats it for each row the user appends
+below the starting rows. A matrix builds each row from its place in the
+specification, so a starting row that is deleted and appended again is
+that starting row again, with its labels and start values.
 
 A TableCell separates the value an input starts with from what an empty
 cell means, and so does an Ask*Cell: the value of an editable TableCell
@@ -31,7 +34,8 @@ empty cell of a new row, does not complain before the user reaches it.
 
 from typing import Optional, Sequence
 from wizard_ui_bridge.arg_types import PartialCheck, TableCell, TableColumn
-from wizard_ui_bridge.bridge_helpers import new_row_template
+from wizard_ui_bridge.bridge_helpers import check_row_bounds, \
+    check_table_rows, new_row_template
 from wizard_ui_bridge.matrix_cell_defs import AnswerCell, \
     AnswerChoiceCell, AnswerTextCell, AskCell, AskChoiceCell, AskLabelCell, \
     AskTextCell
@@ -60,9 +64,7 @@ class TableMatrix:
         Raises:
             ValueError: A row of cells does not hold one cell per column.
         """
-        if any(len(row) != len(columns) for row in cells):
-            raise ValueError('each row of cells needs one TableCell per '
-                             'column')
+        check_table_rows(columns, cells)
         self._columns = columns
         self._cells = cells
         self._check = partial_check
@@ -115,11 +117,9 @@ class TableMatrix:
         """
         rows = len(self._cells)
         columns = len(self._columns)
+        check_row_bounds(rows, min_rows, max_rows)
         if min_rows is None or max_rows is None:
             return MatrixDimensions.fixed(rows + 1, columns)
-        if not 0 <= min_rows <= rows <= max_rows:
-            raise ValueError('a variable-row table needs 0 <= min_rows <= '
-                             'number of rows in cells <= max_rows')
         return MatrixDimensions(MatrixDimension(min_rows + 1, columns),
                                 MatrixDimension(max_rows + 1, columns),
                                 MatrixDimension(rows + 1, columns))

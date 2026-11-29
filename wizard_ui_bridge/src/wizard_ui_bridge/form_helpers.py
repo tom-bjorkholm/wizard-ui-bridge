@@ -12,7 +12,6 @@ cell, and serve both questions.
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
-import warnings
 from pathlib import Path
 from typing import Iterator, NoReturn, Optional, TypeVar, overload
 from wizard_ui_bridge.matrix_cell_defs import PrefillValueType, AskCell, \
@@ -22,6 +21,7 @@ from wizard_ui_bridge.matrix_cell_defs import PrefillValueType, AskCell, \
     AnswerTextCell, AnswerIntCell, AnswerPathCell, AnswerYesNoCell, \
     AnswerChoiceCell, AnswerMultiChoiceCell, AnswerFloatCell, \
     AnswerDateCell, AnswerTimeCell, AnswerDateTimeCell, AnswerDurationCell
+from wizard_ui_bridge._help import warn_deprecated
 from wizard_ui_bridge.form_defs import AskField, \
     AnswerField, AskTextField, AskIntField, AskPathField, AskYesNoField, \
     AskChoiceField, AskMultiChoiceField, AskFloatField, AskDateField, \
@@ -53,9 +53,9 @@ def live_validator_of(partial_validator: Optional[PartialFormValidator],
         return live_validator
     if live_validator is not None:
         raise TypeError('give live_validator or partial_validator, not both')
-    warnings.warn('The parameter partial_validator is deprecated and will '
-                  'be removed in version 2.0; please use live_validator.',
-                  DeprecationWarning, stacklevel=3)
+    warn_deprecated('The parameter partial_validator is deprecated and '
+                    'will be removed in version 2.0; please use '
+                    'live_validator.')
     return _as_live(partial_validator)
 
 
@@ -75,6 +75,15 @@ def nullable_choice(field: AskField) -> bool:
     one. Each bridge in this package supports it.
     """
     return isinstance(field, AskChoiceField) and field.nullable
+
+
+def unanswered_value(cell: AskCell) -> Optional[PrefillValueType]:
+    """Return the value of an input that fails its own check.
+
+    Such an input reads as not answered: an empty list for a
+    multi-choice, whose answer always holds a list, and None otherwise.
+    """
+    return [] if isinstance(cell, AskMultiChoiceCell) else None
 
 
 @overload
@@ -369,6 +378,34 @@ def prefilled_field(field: AskCell,
         return result if result is not None else _start_b(field, prefill)
     except ValueError:
         return field
+
+
+def kept_secret(cell: AskCell, earlier: Optional[PrefillValueType],
+                value: Optional[PrefillValueType]
+                ) -> Optional[PrefillValueType]:
+    """Return the answer of a cell asked again, keeping an earlier secret.
+
+    A sensitive text cell cannot start with the answer the user gave it
+    before stepping back, so an empty answer keeps that earlier answer
+    instead of erasing it. Any other answer is returned as it is.
+    """
+    secret = isinstance(cell, AskTextCell) and cell.sensitive
+    if secret and earlier and value in ('', None):
+        return earlier
+    return value
+
+
+def typed_prefill(field: AskCell,
+                  value: PrefillValueType) -> Optional[PrefillValueType]:
+    """Return the answer value a prefill gives, as if the user typed it.
+
+    A prefill that cannot serve as a valid start value, see
+    prefilled_field(), fails the field's own check, so like such typed
+    input it reads as not answered, see unanswered_value().
+    """
+    if prefilled_field(field, value) is field:
+        return unanswered_value(field)
+    return value
 
 
 def _start_a(field: AskCell,

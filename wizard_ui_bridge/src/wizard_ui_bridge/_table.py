@@ -69,7 +69,7 @@ class _VarTable:
                      **help_kwargs(ask, self._menu_help()))
         token = (answer if isinstance(answer, str) else str(answer)).strip()
         if token == '':
-            return self._accept()
+            return True
         if token.startswith(_ADD_ROW):
             self._add(ask)
         elif token.startswith(_DEL_ROW):
@@ -87,16 +87,6 @@ class _VarTable:
                    f'accepts the table, which must keep {self._min} to '
                    f'{self._max} rows.')
         return f'{actions}\n{self._help}' if self._help else actions
-
-    def _accept(self) -> bool:
-        """Accept the table when its row count is within the bounds."""
-        if len(self._rows) < self._min:
-            self.reason = f'Please keep at least {self._min} rows.'
-            return False
-        if len(self._rows) > self._max:
-            self.reason = f'Please keep at most {self._max} rows.'
-            return False
-        return True
 
     def _add(self, ask: AskReader) -> None:
         """Append one editable row, up to max_rows, then edit it."""

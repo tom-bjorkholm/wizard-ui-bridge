@@ -10,11 +10,14 @@ field, a wrapping validator parses the text and guides the user to a
 convertible value, and the text answers are converted back to the
 requested typed answers.
 
-The whole form is shown once by the bridge's own ask_form(), so the user
-still sees and edits every field together. The parsing, formatting and
-range messages are shared with the console and Textual forms through the
-wizard_ui_bridge._parse module, so the faked fields accept exactly the
-same text.
+The whole form is shown by the bridge's own ask_form(), so the user still
+sees and edits every field together. A bridge may let a form through
+while its validator objects, so when an enabled faked field comes back
+with text that cannot be converted, the form is asked again, every field
+starting with the answer just given and the parse error as the reason.
+The parsing, formatting and range messages are shared with the console
+and Textual forms through the wizard_ui_bridge._parse module, so the
+faked fields accept exactly the same text.
 
 The bridge's ask_form() gets the validator as live_validator, or, with a
 DeprecationWarning, as partial_validator when it was written before
@@ -24,15 +27,15 @@ live_validator existed.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-import warnings
 from typing import Callable, Optional, Protocol, TypedDict
 from wizard_ui_bridge.form_defs import AskField, AskFields, \
     AnswerField, AnswerFields, AnswerTextField, LiveFormValidator, \
     PartialFormValidator, PartFormValidationResult, PrefillValues
-from wizard_ui_bridge._help import accepts_keyword
+from wizard_ui_bridge.form_helpers import prefilled_field, valid_prefills
+from wizard_ui_bridge._help import accepts_keyword, warn_deprecated
 from wizard_ui_bridge.matrix_cell_defs import PrefillValueType
-from wizard_ui_bridge._parse import NEW_FIELD_TYPES, \
-    fake_field, format_new_value, new_answer, resolve_new
+from wizard_ui_bridge._parse import NEW_FIELD_TYPES, error_from_text, \
+    fake_field, format_new_value, new_answer, value_from_text
 
 
 class _FakeableBridge(Protocol):
@@ -72,12 +75,17 @@ def ask_form_faking(bridge: _FakeableBridge, long_question: str,
                                re_ask_reason=re_ask_reason,
                                **live_kwargs(bridge.ask_form, live_validator))
     shown = [field for field, _ in plans]
-    validator = _wrap_validator(fields, is_fake, live_validator)
-    answers = bridge.ask_form(long_question, shown,
-                              re_ask_reason=re_ask_reason,
-                              **live_kwargs(bridge.ask_form, validator))
-    return [_real_answer(fields[index], is_fake[index], answers[index])
-            for index in range(len(fields))]
+    wrapped = _Wrapped(fields, is_fake, live_validator)
+    kwargs = live_kwargs(bridge.ask_form, wrapped)
+    reason = re_ask_reason
+    while True:
+        answers = bridge.ask_form(long_question, shown, re_ask_reason=reason,
+                                  **kwargs)
+        reason = _fake_guidance(fields, is_fake, answers, wrapped.disabled)
+        if reason is None:
+            return _real_answers(fields, is_fake, answers)
+        shown = [prefilled_field(field, answer.value)
+                 for field, answer in zip(shown, answers)]
 
 
 def live_kwargs(method: Callable[..., object],
@@ -93,9 +101,8 @@ def live_kwargs(method: Callable[..., object],
     if accepts_keyword(method, 'live_validator'):
         return {'live_validator': validator}
     name = getattr(method, '__qualname__', repr(method))
-    warnings.warn(f'{name}() does not accept the keyword-only parameter '
-                  'live_validator. This is deprecated; please add it.',
-                  DeprecationWarning, stacklevel=3)
+    warn_deprecated(f'{name}() does not accept the keyword-only parameter '
+                    'live_validator. This is deprecated; please add it.')
     return {'partial_validator': validator}
 
 
@@ -112,47 +119,73 @@ def _plan(bridge: _FakeableBridge, field: AskField) -> tuple[AskField, bool]:
 
 def _real_answer(field: AskField, is_fake: bool,
                  answer: AnswerField) -> AnswerField:
-    """Return the answer of a field, converting a faked text answer."""
+    """Return the answer of a field, converting a faked text answer.
+
+    Empty text gives the field default, and text that cannot be
+    converted gives no value, see _parse.value_from_text().
+    """
     if not is_fake:
         return answer
     assert isinstance(answer, AnswerTextField)
-    value, _ = resolve_new(field, answer.value)
-    return new_answer(field, value)
+    text = answer.value
+    return new_answer(field, None if text is None
+                      else value_from_text(field, text))
 
 
-def _wrap_validator(fields: list[AskField], is_fake: list[bool],
-                    caller: Optional[LiveFormValidator]) -> LiveFormValidator:
-    """Return a validator over faked answers wrapping the caller's one.
+def _real_answers(fields: list[AskField], is_fake: list[bool],
+                  answers: AnswerFields) -> AnswerFields:
+    """Return the answers of the fields, converting the faked ones."""
+    return [_real_answer(fields[index], is_fake[index], answers[index])
+            for index in range(len(fields))]
+
+
+# pylint: disable-next=too-few-public-methods
+class _Wrapped:
+    """A validator over faked answers wrapping the caller's one.
 
     It converts the faked text answers back to typed answers for the
-    caller, converts the caller's typed prefills to text for the faked
+    caller, checks the caller's typed prefills against the requested
+    fields as valid_prefills() does, converts them to text for the faked
     rows, and blocks submit while any enabled faked field holds text that
-    cannot be converted.
+    cannot be converted. It keeps the rows the caller last disabled, so
+    the returned answers can be checked the same way; a bridge that never
+    calls it never disabled a row.
     """
-    def validator(answers: AnswerFields, changed: Optional[int]
-                  ) -> PartFormValidationResult:
-        real = [_real_answer(fields[i], is_fake[i], answers[i])
-                for i in range(len(fields))]
-        base = PartFormValidationResult(True, '') if caller is None \
-            else caller(real, changed)
-        prefills = _convert_prefills(is_fake, base.prefill_values)
+
+    def __init__(self, fields: list[AskField], is_fake: list[bool],
+                 caller: Optional[LiveFormValidator]) -> None:
+        """Keep the requested fields, which are faked, and the caller."""
+        self._fields = fields
+        self._is_fake = is_fake
+        self._caller = caller
+        self.disabled: set[int] = set()
+
+    def __call__(self, answers: AnswerFields,
+                 changed: Optional[int]) -> PartFormValidationResult:
+        """Validate the shown answers as the caller's validator would."""
+        real = _real_answers(self._fields, self._is_fake, answers)
+        base = PartFormValidationResult(True, '') if self._caller is None \
+            else self._caller(real, changed)
+        self.disabled = set(base.disable_row_idxs)
+        typed = tuple(valid_prefills(self._fields, changed,
+                                     base.prefill_values))
+        prefills = _convert_prefills(self._is_fake, typed)
         if not base.is_valid:
             return PartFormValidationResult(False, base.message,
                                             base.disable_row_idxs, prefills)
-        guide = _fake_guidance(fields, is_fake, answers,
-                               set(base.disable_row_idxs))
+        guide = _fake_guidance(self._fields, self._is_fake, answers,
+                               self.disabled)
         return PartFormValidationResult(
             guide is None, base.message if guide is None else guide,
             base.disable_row_idxs, prefills)
-    return validator
 
 
 def _convert_prefills(is_fake: list[bool],
                       prefills: PrefillValues) -> PrefillValues:
-    """Return prefills with faked rows' typed values turned into text."""
+    """Return checked prefills with faked rows' values turned into text."""
     converted: list[tuple[int, PrefillValueType]] = []
     for index, value in prefills:
-        if 0 <= index < len(is_fake) and is_fake[index]:
+        if is_fake[index]:
             converted.append((index, format_new_value(value)))
         else:
             converted.append((index, value))
@@ -167,7 +200,8 @@ def _fake_guidance(fields: list[AskField], is_fake: list[bool],
             continue
         answer = answers[index]
         assert isinstance(answer, AnswerTextField)
-        _, error = resolve_new(field, answer.value)
+        error = None if answer.value is None \
+            else error_from_text(field, answer.value)
         if error is not None:
             return error
     return None

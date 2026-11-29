@@ -32,16 +32,16 @@ _NAV = ('prev_year', 'prev_month', 'next_month', 'next_year')
 
 
 def _shift(year: int, month: int, action: str) -> tuple[int, int]:
-    """Return the year and month reached by one navigation action."""
-    if action == 'prev_year':
-        year -= 1
-    elif action == 'next_year':
-        year += 1
-    elif action == 'prev_month':
-        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
-    else:
-        year, month = (year, month + 1) if month < 12 else (year + 1, 1)
-    return (min(max(year, date.min.year), date.max.year), month)
+    """Return the year and month reached by one navigation action.
+
+    A step that would leave the supported date range stays on the month
+    shown, so the view never wraps around to the other end of a year.
+    """
+    steps = {'prev_year': -12, 'next_year': 12, 'prev_month': -1}
+    reached, index = divmod(year * 12 + month - 1 + steps.get(action, 1), 12)
+    if date.min.year <= reached <= date.max.year:
+        return (reached, index + 1)
+    return (year, month)
 
 
 class _CalendarScreen(ModalScreen[Optional[date]]):
@@ -127,7 +127,12 @@ class _CalendarScreen(ModalScreen[Optional[date]]):
 
     @on(Button.Pressed)
     async def _pressed(self, event: Button.Pressed) -> None:
-        """Route a button press to navigation, a day, or cancel."""
+        """Route a button press to navigation, a day, or cancel.
+
+        The press is stopped here, so a host behind the modal screen never
+        takes it for a press of one of its own buttons.
+        """
+        event.stop()
         button_id = event.button.id
         if button_id == 'cancel':
             self.action_cancel()

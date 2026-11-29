@@ -92,23 +92,24 @@ def test_var_del_min() -> None:
     assert 'At least 2 rows required.' in err
 
 
-def test_var_below_min() -> None:
-    """Accepting below min_rows is refused until a row is added."""
-    cols = (TableColumn('A'),)
-    result, _, err = _run_var(['', ':+', 'c', ''], cols,
-                              [[TableCell(value='a')]], min_rows=2)
-    assert result == [['a'], ['c']]
-    assert 'Please keep at least 2 rows.' in err
+@pytest.mark.parametrize('rows, min_rows, max_rows, message', [
+    (1, 2, 3, 'min_rows'), (3, 0, 2, 'min_rows'), (1, 2, 1, 'min_rows'),
+    (1, -1, 3, 'min_rows'), (1, None, None, 'per column')])
+def test_table_bad_args(rows: int, min_rows: Optional[int],
+                        max_rows: Optional[int], message: str) -> None:
+    """Rows outside their bounds, or of the wrong length, raise ValueError.
 
-
-def test_var_above_max() -> None:
-    """Accepting above max_rows is refused until a row is deleted."""
-    cols = (TableColumn('A'),)
-    cells = [[TableCell(value='a')], [TableCell(value='b')],
-             [TableCell(value='c')]]
-    result, _, err = _run_var(['', ':- 1', ''], cols, cells, max_rows=2)
-    assert result == [['b'], ['c']]
-    assert 'Please keep at most 2 rows.' in err
+    The console checks the arguments as the base ask_table() does, before
+    it asks anything. A row of the wrong length is checked for a fixed
+    number of rows too.
+    """
+    columns = (TableColumn('A'),) if message == 'min_rows' \
+        else (TableColumn('A'), TableColumn('B'))
+    cells = [[TableCell(value='a')] for _ in range(rows)]
+    bridge = WizardUiBridgeConsole(StringIO(), StringIO(''), StringIO())
+    with pytest.raises(ValueError, match=message):
+        bridge.ask_table(columns, cells, 'Q:', min_rows=min_rows,
+                         max_rows=max_rows)
 
 
 def test_var_bad_menu() -> None:

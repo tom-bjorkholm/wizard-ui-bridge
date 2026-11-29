@@ -282,11 +282,41 @@ def test_cell_int_error() -> None:
         built, _ = _input(root, AskIntCell(None, min_value=0, max_value=24))
         assert isinstance(built.widget, tk.Entry)
         set_entry(built.widget, '25')
-        assert built.value() == 25
+        assert built.value() is None
         assert built.error() == range_error(0, 24)
         set_entry(built.widget, 'x')
         assert built.value() is None
         assert built.error() == _INT_ERROR
+
+
+@pytest.mark.parametrize('cell, picks', [
+    (AskMultiChoiceCell(None, ('a', 'b', 'c'), max_select=1), [0, 2]),
+    (AskMultiChoiceCell(None, ('a', 'b', 'c'), min_select=2), [1])])
+def test_cell_multi_count(cell: AskMultiChoiceCell, picks: list[int]) -> None:
+    """Test a selection of the wrong size reads as nothing selected.
+
+    The input fails its own check, so the validator sees the cell as not
+    answered, an empty selection, and error() tells the allowed count.
+    """
+    with gui_root() as root:
+        built, _ = _input(root, cell)
+        listbox = find_widgets(root, tk.Listbox)[0]
+        for index in picks:
+            listbox.selection_set(index)
+        assert built.value() == []
+        assert built.error() is not None
+
+
+@pytest.mark.parametrize('cell, value', [
+    (AskIntCell(None, default=8), 8), (AskIntCell(None, nullable=True), None)])
+def test_cell_int_blank(cell: AskIntCell, value: Optional[int]) -> None:
+    """Test an integer entry of only whitespace is an empty entry."""
+    with gui_root() as root:
+        built, _ = _input(root, cell)
+        assert isinstance(built.widget, tk.Entry)
+        set_entry(built.widget, '   ')
+        assert built.value() == value
+        assert built.error() is None
 
 
 def test_cell_choice_required() -> None:

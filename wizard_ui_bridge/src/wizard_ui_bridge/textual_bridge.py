@@ -25,6 +25,7 @@ from io import StringIO
 from pathlib import Path
 from typing import ClassVar, Iterator, Literal, Optional, Sequence, \
     TypeVar, overload
+from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import BindingType
@@ -44,7 +45,7 @@ from wizard_ui_bridge._textual_matrix import _MatrixApp
 from wizard_ui_bridge._textual_nav import _NavApp
 from wizard_ui_bridge._textual_widgets import \
     _header_widgets, _default_index, _preselected, _field_index, \
-    _field_message
+    _field_message, plain_tooltip
 from wizard_ui_bridge._path import _PathPick, _start_dir, _start_value
 from wizard_ui_bridge.arg_types import WizardAbort, PathAskOptions, \
     check_choice_args, check_multi_args
@@ -126,7 +127,7 @@ class _ChoiceApp(_NavApp[int]):
     def compose(self) -> ComposeResult:
         """Lay out the header, the option list and the footer."""
         yield from _header_widgets(self._messages, self._question)
-        yield OptionList(*self._choices)
+        yield OptionList(*self._choices, markup=False)
         yield Footer()
 
     def on_mount(self) -> None:
@@ -165,12 +166,12 @@ class _MultiApp(_NavApp[list[int]]):
         self._list = SelectionList[int](*self._selections())
         yield self._list
         yield Button('Submit', id='submit')
-        yield Static('', id='multi_error')
+        yield Static('', markup=False, id='multi_error')
         yield Footer()
 
     def _selections(self) -> list[Selection[int]]:
         """Return one selection per choice, preselected as requested."""
-        return [Selection(choice, index, index in self._preselected)
+        return [Selection(Text(choice), index, index in self._preselected)
                 for index, choice in enumerate(self._choices)]
 
     @on(Button.Pressed)
@@ -236,6 +237,7 @@ class _FormApp(_NavApp[list[AnswerField]]):
         self._inputs: list[CellInput] = []
         self._disabled: set[int] = set()
         self._last_changed: Optional[int] = None
+        self._edited: set[int] = set()
 
     def compose(self) -> ComposeResult:
         """Lay out the header, the field grid, submit and footer."""
@@ -243,7 +245,7 @@ class _FormApp(_NavApp[list[AnswerField]]):
         with VerticalScroll(id='form_scroll'), Grid(id='form_grid'):
             yield from self._field_widgets()
         yield Button('Submit', id='submit')
-        yield Static('', id='form_status')
+        yield Static('', markup=False, id='form_status')
         yield Footer()
 
     def _field_widgets(self) -> Iterator[Widget]:
@@ -255,13 +257,18 @@ class _FormApp(_NavApp[list[AnswerField]]):
         self._inputs = [build_input(field, 'field', str(index))
                         for index, field in enumerate(self._fields)]
         for index, field in enumerate(self._fields):
-            label = Static(field.short_question, id=f'label_{index}')
-            label.tooltip = field.help_text
+            label = Static(field.short_question, markup=False,
+                           id=f'label_{index}')
+            label.tooltip = plain_tooltip(field.help_text)
             yield label
             yield self._inputs[index].widget
 
     def on_mount(self) -> None:
-        """Size the grid, validate it, focus the first field, not the scroll.
+        """Size the grid, validate it, focus the first enabled field.
+
+        The focus goes to the submit button instead when the validator
+        disables every field or the form has none, never to the scroll
+        around the fields.
 
         The validator is called for the whole form, with None, to disable
         the rows that start irrelevant and write any prefills, but its
@@ -274,8 +281,10 @@ class _FormApp(_NavApp[list[AnswerField]]):
         self._validate(None, live=True)
         for cell_input in self._inputs:
             cell_input.settle()
-        if self._fields:
-            self._inputs[0].main.focus()
+        enabled = [self._inputs[index].main
+                   for index in range(len(self._inputs))
+                   if index not in self._disabled]
+        (enabled or [self.query_one('#submit', Button)])[0].focus()
 
     @on(Input.Changed)
     def _input_changed(self, event: Input.Changed) -> None:
@@ -313,6 +322,7 @@ class _FormApp(_NavApp[list[AnswerField]]):
         if not cell_input.take_change():
             return
         self._last_changed = index
+        self._edited.add(index)
         validator_message = self._validate(index, live=True)
         self._show_live(index, validator_message or '')
 
@@ -333,20 +343,24 @@ class _FormApp(_NavApp[list[AnswerField]]):
         return None if result.is_valid else result.message
 
     def _show_live(self, index: int, validator_message: str) -> None:
-        """Report the changed field's own error, else the validator's.
+        """Report an edited field's own error, else the validator's.
 
-        A field disabled by the validator is skipped, as on submit, so an
+        The changed field comes first, then the other fields the user has
+        edited, in form order, so a field keeps its error until it is
+        fixed, also when a prefill changes another field. A field
+        disabled by the validator is skipped, as on submit, so an
         irrelevant field never blocks the user with its own error. This
         gives a path, integer, choice or multi-choice field the same
         immediate feedback while editing that the console bridge gives by
         re-asking, instead of waiting for submit.
         """
-        error = None if index in self._disabled \
-            else self._inputs[index].error()
-        if error is None:
-            self._report(None, validator_message)
-        else:
-            self._report(index, error)
+        for row in [index, *sorted(self._edited)]:
+            error = None if row in self._disabled \
+                else self._inputs[row].error()
+            if error is not None:
+                self._report(row, error)
+                return
+        self._report(None, validator_message)
 
     def _apply_disabled(self, disable_row_idxs: tuple[int, ...]) -> None:
         """Enable or disable each row to match the validator result.

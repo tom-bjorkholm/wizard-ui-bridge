@@ -33,13 +33,14 @@ tells whether an event really changed them.
 from datetime import date
 from pathlib import Path
 from typing import Optional, Union
+from rich.text import Text
 from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, Input, Select, SelectionList
 from textual.widgets.selection_list import Selection
 from wizard_ui_bridge.bridge_helpers import INT_ERROR, int_text, \
     multi_count_message, out_of_range, path_answer, range_error, text_answer
-from wizard_ui_bridge.form_helpers import answer_of
+from wizard_ui_bridge.form_helpers import answer_of, unanswered_value
 from wizard_ui_bridge.matrix_helpers import compact_width
 from wizard_ui_bridge.matrix_cell_defs import AnswerCell, AskCell, \
     AskTextCell, AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
@@ -49,7 +50,7 @@ from wizard_ui_bridge._parse import NEW_CELL_TYPES, error_from_text, \
     format_new_value, value_from_text
 from wizard_ui_bridge._path import _PickerScreen
 from wizard_ui_bridge._textual_widgets import _calendar_setup, \
-    _combined_text, _preselected
+    _combined_text, _preselected, plain_tooltip
 
 CAL_TOKEN = '?'
 _CHOICE_REQUIRED = 'Please choose a value.'
@@ -76,16 +77,19 @@ class CellInput:
         self.main = main
         self.button = button
         self.widget = main if button is None else Horizontal(main, button)
-        self._seen: Optional[tuple[Optional[PrefillValueType],
-                                   Optional[str]]] = None
+        self._seen: object = None
 
     def value(self) -> Optional[PrefillValueType]:
         """Return the current answer value read from the input.
 
         An empty input gives the default, None when nullable, or an empty
-        string for text. Text that is not a valid answer gives None, and
-        error() tells why.
+        string for text. An input that fails its own check, such as text
+        that is not a valid answer or too few chosen items, reads as not
+        answered (see form_helpers.unanswered_value()), and error() tells
+        why.
         """
+        if self.error() is not None:
+            return unanswered_value(self.cell)
         if isinstance(self.main, Input):
             return _text_value(self.cell, self.main.value)
         return _picked_value(self.cell, self.main)
@@ -110,19 +114,29 @@ class CellInput:
         return None
 
     def settle(self) -> None:
-        """Record the current answer and error as seen, once mounted."""
-        self._seen = (self.value(), self.error())
+        """Record what the input holds as seen, once mounted."""
+        self._seen = self._content()
 
     def take_change(self) -> bool:
-        """Return whether the answer or error changed since last seen.
+        """Return whether what the input holds changed since last seen.
 
-        The current answer and error are recorded as seen, so an event
-        that only repeats them, such as the one Textual posts when the
-        input is mounted, is not taken as a change.
+        What it holds now is recorded as seen, so an event that only
+        repeats it, such as the one Textual posts when the input is
+        mounted, is not taken as a change. The content is compared, not
+        the answer, since different text can give the same answer and
+        error, such as an empty and an unreadable integer.
         """
         seen = self._seen
         self.settle()
         return self._seen != seen
+
+    def _content(self) -> object:
+        """Return what the input holds: its text, choice or selection."""
+        main = self.main
+        if isinstance(main, SelectionList):
+            return tuple(main.selected)
+        assert isinstance(main, (Input, Checkbox, Select))
+        return main.value
 
     def write(self, value: PrefillValueType) -> None:
         """Write a prefill value into the input, even when it is disabled.
@@ -221,7 +235,7 @@ def build_input(cell: AskCell, prefix: str, key: str,
         else compact_width(cell)
     _apply_width(main, width)
     if cell.help_text is not None:
-        built.widget.tooltip = cell.help_text
+        built.widget.tooltip = plain_tooltip(cell.help_text)
     return built
 
 
@@ -266,7 +280,7 @@ def _choice_select(cell: AskChoiceCell, widget_id: str) -> Select[str]:
 
     It starts with the start value, else the default, else blank.
     """
-    options = [(choice, choice) for choice in cell.choices]
+    options = [(Text(choice), choice) for choice in cell.choices]
     start = cell.start_or_default
     if start is not None:
         return Select(options, value=start, allow_blank=cell.default is None,
@@ -278,7 +292,7 @@ def _multi_selection(cell: AskMultiChoiceCell,
                      widget_id: str) -> SelectionList[int]:
     """Return a check-box list for a multi-choice cell."""
     chosen = set(_preselected(cell.choices, cell.start_or_default))
-    selections = [Selection(choice, index, index in chosen)
+    selections = [Selection(Text(choice), index, index in chosen)
                   for index, choice in enumerate(cell.choices)]
     return SelectionList[int](*selections, id=widget_id)
 
@@ -318,7 +332,7 @@ def _text_value(cell: AskCell, text: str) -> Optional[PrefillValueType]:
     if isinstance(cell, AskTextCell):
         return text_answer(text, cell.nullable, cell.default)
     if isinstance(cell, AskIntCell):
-        return cell.default if text == '' else int_text(text)
+        return cell.default if text.strip() == '' else int_text(text)
     assert isinstance(cell, AskPathCell)
     return path_answer(text, cell.path_options)[1]
 
@@ -347,8 +361,11 @@ def _text_error(cell: AskCell, text: str) -> Optional[str]:
 
 
 def _int_error(cell: AskIntCell, text: str) -> Optional[str]:
-    """Return the integer input's validation error, or None."""
-    if text == '':
+    """Return the integer input's validation error, or None.
+
+    Text of only whitespace is empty.
+    """
+    if text.strip() == '':
         return None if cell.nullable or cell.default is not None \
             else INT_ERROR
     value = int_text(text)

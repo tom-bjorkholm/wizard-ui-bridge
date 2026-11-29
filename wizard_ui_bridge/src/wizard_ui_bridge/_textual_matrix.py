@@ -49,7 +49,7 @@ from wizard_ui_bridge.matrix_helpers import cell_at, message_name, \
 from wizard_ui_bridge._textual_cell import CellInput, build_input
 from wizard_ui_bridge._textual_nav import _NavApp
 from wizard_ui_bridge._textual_widgets import _cell_position, \
-    _header_widgets
+    _header_widgets, plain_tooltip
 
 ADD_ROW = 'add_row'
 REMOVE_ROW = 'remove_row'
@@ -104,7 +104,7 @@ def _label(ask: AskLabelCell, widget_id: str) -> Static:
         label.styles.text_style = ' '.join(styles)
     if ask.width is not None:
         label.styles.width = ask.width
-    label.tooltip = ask.help_text
+    label.tooltip = plain_tooltip(ask.help_text)
     return label
 
 
@@ -130,6 +130,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
         self._messages = messages
         self._disabled: frozenset[CellPosition] = frozenset()
         self._last_changed: Optional[CellPosition] = None
+        self._edited: set[CellPosition] = set()
         self._shape = request.dimensions.default
         self._cells: list[list[_MatrixCell]] = []
 
@@ -155,7 +156,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
         if buttons:
             yield Horizontal(*buttons, id='resize')
         yield Button('Submit', id='submit')
-        yield Static('', id='matrix_status')
+        yield Static('', markup=False, id='matrix_status')
         yield Footer()
 
     def _resize_buttons(self) -> list[Button]:
@@ -246,7 +247,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
         self._shape = MatrixDimension(self._shape.rows + 1,
                                       self._shape.columns)
         await self._grid().mount_all(cell.widget for cell in cells)
-        self._added(line)
+        self._added(line, ADD_ROW)
 
     @on(Button.Pressed, f'#{ADD_COLUMN}')
     async def _add_column(self, _event: Button.Pressed) -> None:
@@ -267,7 +268,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
                                      if cells else None)
             cells.append(cell)
         self._set_grid_columns()
-        self._added(line)
+        self._added(line, ADD_COLUMN)
 
     @on(Button.Pressed, f'#{REMOVE_ROW}')
     async def _remove_row(self, _event: Button.Pressed) -> None:
@@ -277,7 +278,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
         self._shape = MatrixDimension(self._shape.rows - 1,
                                       self._shape.columns)
         await self._remove(self._cells.pop())
-        self._reshaped()
+        self._reshaped(REMOVE_ROW)
 
     @on(Button.Pressed, f'#{REMOVE_COLUMN}')
     async def _remove_column(self, _event: Button.Pressed) -> None:
@@ -288,7 +289,7 @@ class _MatrixApp(_NavApp[AnswerCells]):
                                       self._shape.columns - 1)
         await self._remove([cells.pop() for cells in self._cells])
         self._set_grid_columns()
-        self._reshaped()
+        self._reshaped(REMOVE_COLUMN)
 
     def _new_cell(self, position: CellPosition) -> _MatrixCell:
         """Return the cell the request gives for a position, not mounted."""
@@ -313,24 +314,26 @@ class _MatrixApp(_NavApp[AnswerCells]):
         """
         await self._grid().remove_children([cell.widget for cell in cells])
 
-    def _added(self, line: Sequence[CellPosition]) -> None:
+    def _added(self, line: Sequence[CellPosition], pressed: str) -> None:
         """Settle an appended row or column, re-validate and focus it."""
         self._settle(line)
-        self._reshaped()
+        self._reshaped(pressed)
         self._focus_first(line)
 
-    def _reshaped(self) -> None:
+    def _reshaped(self, pressed: str) -> None:
         """Update the resize buttons and re-validate the whole matrix.
 
-        The focus stays on the resize button the user just pressed, unless
-        an appended row or column takes it. A button disabled at its
-        bound cannot keep the focus, so it passes to the first enabled
-        input, as when the matrix is first shown.
+        The focus stays on the resize button the user just pressed, the
+        id pressed, unless an appended row or column takes it. A button
+        disabled at its bound cannot keep the focus, so it passes to the
+        first enabled input, as when the matrix is first shown, and not to
+        whichever widget Textual moves it to.
         """
         self._update_resizers()
         self._last_changed = None
-        self._report(None, self._validate(None, live=True) or '')
-        if self.focused is None or self.focused.disabled:
+        self._edited &= set(self._positions())
+        self._show_live(None, self._validate(None, live=True))
+        if not self._allowed()[pressed]:
             self._focus_first(list(self._positions()))
 
     def _allowed(self) -> dict[str, bool]:
@@ -370,13 +373,28 @@ class _MatrixApp(_NavApp[AnswerCells]):
         if not cell_input.take_change():
             return
         self._last_changed = position
-        message = self._validate(position, live=True)
-        own = None if position in self._disabled \
-            else self._cell_error(position)
-        if own is None:
-            self._report(None, message or '')
-        else:
-            self._report(position, own)
+        self._edited.add(position)
+        self._show_live(position, self._validate(position, live=True))
+
+    def _show_live(self, changed: Optional[CellPosition],
+                   message: Optional[str]) -> None:
+        """Report an edited cell's own error, else the validator message.
+
+        The changed cell comes first, then the other cells the user has
+        edited, in matrix order, so a cell keeps its error until it is
+        fixed, also when a prefill or a resize changes another cell. A
+        cell disabled by the validator is skipped, as on submit.
+        """
+        order = [] if changed is None else [changed]
+        order += [position for position in self._positions()
+                  if position in self._edited]
+        for position in order:
+            own = None if position in self._disabled \
+                else self._cell_error(position)
+            if own is not None:
+                self._report(position, own)
+                return
+        self._report(None, message or '')
 
     def _input_of(self, widget_id: Optional[str]) -> Optional[CellInput]:
         """Return the input a widget id belongs to, None if it is gone.

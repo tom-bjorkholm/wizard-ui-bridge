@@ -82,7 +82,10 @@ class WizardWindow:
             self._win = None
             container = area
             self._grab_target = area.winfo_toplevel()
+        self._held: Optional[tk.Misc] = None
         if modal:
+            target = self._grab_target
+            self._held = target.grab_current()  # type: ignore[no-untyped-call]
             self._grab()
         self._done = tk.IntVar(container, 0)
         self._messages = self._build_messages(container)
@@ -120,7 +123,12 @@ class WizardWindow:
         self._messages.configure(state='disabled')
 
     def close(self) -> None:
-        """Release any modal grab and remove the wizard's own widgets."""
+        """Release any modal grab and remove the wizard's own widgets.
+
+        A prompt still waiting is released with WizardAbort, as when the
+        user closes the window. A grab that another window held when the
+        wizard took its own is given back to that window.
+        """
         if self._closed:
             return
         self._closed = True
@@ -129,12 +137,23 @@ class WizardWindow:
                 self._grab_target.grab_release()
             except tk.TclError:
                 pass
+        self._navigate(WizardAbort)
         if self._win is not None:
             if self._win.winfo_exists():
                 self._win.destroy()
         else:
             self._messages.destroy()
             self._content.destroy()
+        self._restore_grab()
+
+    def _restore_grab(self) -> None:
+        """Give the grab back to the window that held it, if it survives."""
+        if self._held is None or not self._held.winfo_exists():
+            return
+        try:
+            self._held.grab_set()
+        except tk.TclError:
+            pass
 
     # pylint: disable-next=too-many-arguments,too-many-positional-arguments
     def ask_text(self, question: str, re_ask: Optional[str], nullable: bool,
@@ -274,15 +293,16 @@ class WizardWindow:
 
         The choice start is preselected. A nullable choice is offered with
         a leading '(none)' entry that selects no choice, reported as None,
-        and is preselected when start is None.
+        and is preselected when start is None. A row is found by its
+        answer, not its label, so a choice that is itself named '(none)'
+        is told apart from that entry.
         """
         self._begin(question, re_ask)
         offered = offered_choices(choices, nullable)
-        listbox = self._choice_list([label for label, _ in offered], start,
-                                    'browse')
-        if nullable and start is None:
-            listbox.selection_set(0)
         answers = [answer for _, answer in offered]
+        preset = [answers.index(start)] if start in answers else []
+        listbox = self._choice_list([label for label, _ in offered], preset,
+                                    'browse')
         self._add_buttons(lambda: self._pick_one(listbox, answers))
         result = self._wait()
         assert result is None or isinstance(result, str)
@@ -309,16 +329,18 @@ class WizardWindow:
                    start: Optional[Sequence[str]]) -> list[str]:
         """Show a multi-selection list once and return the picked values."""
         self._begin(question, re_ask)
-        listbox = self._choice_list(choices, start, 'multiple')
+        marked = set(start or ())
+        preset = [index for index, choice in enumerate(choices)
+                  if choice in marked]
+        listbox = self._choice_list(choices, preset, 'multiple')
         self._add_buttons(lambda: self._pick_many(listbox, choices))
         result = self._wait()
         assert isinstance(result, list)
         return result
 
-    def _choice_list(self, choices: Sequence[str],
-                     marked: Optional[str | Sequence[str]],
+    def _choice_list(self, choices: Sequence[str], preset: Sequence[int],
                      mode: str) -> tk.Listbox:
-        """Build a selection list, preselecting the marked choices."""
+        """Build a selection list, preselecting the rows at preset."""
         listbox = tk.Listbox(self._content, exportselection=False,
                              selectmode=mode,
                              height=min(len(choices), CHOICE_HEIGHT))
@@ -326,20 +348,9 @@ class WizardWindow:
             listbox.insert('end', choice)
         style_input(listbox)
         listbox.pack(anchor='w', pady=6)
-        preset = self._preset_indexes(choices, marked)
         for index in preset:
             listbox.selection_set(index)
         return listbox
-
-    @staticmethod
-    def _preset_indexes(choices: Sequence[str],
-                        marked: Optional[str | Sequence[str]]) -> list[int]:
-        """Return the indexes to preselect from a default value or list."""
-        if marked is None:
-            return []
-        wanted = {marked} if isinstance(marked, str) else set(marked)
-        return [index for index, choice in enumerate(choices)
-                if choice in wanted]
 
     def _pick_one(self, listbox: tk.Listbox,
                   choices: Sequence[Optional[str]]) -> None:

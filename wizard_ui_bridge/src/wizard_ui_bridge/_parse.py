@@ -23,9 +23,9 @@ import math
 import re
 from datetime import date, datetime, time, timedelta
 from typing import Callable, Optional, Protocol, TypeVar
-from wizard_ui_bridge.matrix_cell_defs import value_out_of_range, \
-    _OrderedValue, PrefillValueType, AskCell, AskFloatCell, AskDateCell, \
-    AskTimeCell, AskDateTimeCell, AskDurationCell
+from wizard_ui_bridge.matrix_cell_defs import has_time_zone, \
+    value_out_of_range, _OrderedValue, PrefillValueType, AskCell, \
+    AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell
 from wizard_ui_bridge.form_defs import AskField, AnswerField, AskTextField, \
     AskFloatField, AskDateField, AskTimeField, AskDateTimeField, \
     AskDurationField, AnswerFloatField, AnswerDateField, AnswerTimeField, \
@@ -49,6 +49,9 @@ NEW_CELL_TYPES = (AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell,
 
 _OrderedT = TypeVar('_OrderedT', bound=_OrderedValue)
 _DURATION_RE = re.compile(r'^(?:(\d+)\s*d\s+)?(\d+):(\d+):(\d+(?:\.\d+)?)$')
+# A time of day of 24:00, the end of a day, with optional zero seconds,
+# not a part of a longer clock or of a time zone offset.
+_DAY_END_RE = re.compile(r'(?<![\d:+-])24:00(?::00(?:\.0+)?)?(?![\d:.])')
 
 
 def parse_float(text: str) -> Optional[float]:
@@ -68,19 +71,37 @@ def parse_date(text: str) -> Optional[date]:
         return None
 
 
+def _day_end(text: str) -> tuple[str, bool]:
+    """Return text with a time of 24:00 as 00:00, and whether it was.
+
+    People write 24:00 for the end of a day, which is 00:00 of the next
+    day. Only some Python versions read it, so it is read here.
+    """
+    replaced, count = _DAY_END_RE.subn('00:00', text.strip(), count=1)
+    return (replaced, count == 1)
+
+
 def parse_time(text: str) -> Optional[time]:
-    """Return an ISO time from text, or None when not a valid time."""
+    """Return an ISO time from text, or None when not a valid time.
+
+    A time of 24:00 is the same time of day as 00:00.
+    """
     try:
-        return time.fromisoformat(text.strip())
+        return time.fromisoformat(_day_end(text)[0])
     except ValueError:
         return None
 
 
 def parse_datetime(text: str) -> Optional[datetime]:
-    """Return an ISO date-time from text, or None when not valid."""
+    """Return an ISO date-time from text, or None when not valid.
+
+    A time of 24:00 is 00:00 of the next day.
+    """
+    clock, day_end = _day_end(text)
     try:
-        return datetime.fromisoformat(text.strip())
-    except ValueError:
+        moment = datetime.fromisoformat(clock)
+        return moment + timedelta(days=1) if day_end else moment
+    except (ValueError, OverflowError):
         return None
 
 
@@ -110,13 +131,17 @@ def _timedelta_seconds(seconds: float) -> Optional[timedelta]:
 
 
 def _timedelta_parts(groups: tuple[Optional[str], ...]) -> Optional[timedelta]:
-    """Return a duration built from matched day and clock groups."""
+    """Return a duration built from matched day and clock groups.
+
+    Python refuses to convert a run of digits longer than its integer
+    string limit, a ValueError, which is as unusable as an overflow.
+    """
     days, hours, minutes, seconds = groups
     assert hours is not None and minutes is not None and seconds is not None
     try:
         return timedelta(days=int(days or 0), hours=int(hours),
                          minutes=int(minutes), seconds=float(seconds))
-    except OverflowError:
+    except (OverflowError, ValueError):
         return None
 
 
@@ -194,12 +219,9 @@ def ask_typed(ask_text: _AskText, question: str, field: _TypedCell[_OrderedT],
                         **args.kwargs, **extra)
         if text is None:
             return None
-        value = parse(text)
-        if value is None:
-            reason = f'Please enter {hint}.'
-        elif value_out_of_range(value, field.min_value, field.max_value):
-            reason = ordered_range_error(field.min_value, field.max_value)
-        else:
+        value, reason = _resolve(parse(text), field.min_value, field.max_value,
+                                 hint)
+        if reason is None:
             return value
 
 
@@ -209,9 +231,26 @@ def _resolve(value: Optional[_OrderedT], minimum: Optional[_OrderedT],
     """Return a parsed value and no error, or None and the reason why."""
     if value is None:
         return (None, f'Please enter {hint}.')
+    zone = _zone_error(value, minimum, maximum, hint)
+    if zone is not None:
+        return (None, zone)
     if value_out_of_range(value, minimum, maximum):
         return (None, ordered_range_error(minimum, maximum))
     return (value, None)
+
+
+def _zone_error(value: _OrderedValue, minimum: Optional[_OrderedValue],
+                maximum: Optional[_OrderedValue], hint: str) -> Optional[str]:
+    """Return why a value cannot be compared with its bounds, or None.
+
+    A time with a time zone cannot be compared with one without, so the
+    user is asked for a value like the bounds, which all agree on it.
+    """
+    bound = minimum if minimum is not None else maximum
+    if bound is None or has_time_zone(value) == has_time_zone(bound):
+        return None
+    need = 'with' if has_time_zone(bound) else 'without'
+    return f'Please enter {hint} {need} a time zone.'
 
 
 def resolve_new(field: AskCell, text: Optional[str]
@@ -284,10 +323,11 @@ def value_from_text(field: AskCell, text: str) -> Optional[PrefillValueType]:
     """Return the typed value of a typed field or cell for widget text.
 
     An empty text yields the field default, matching how the console form
-    treats an empty answer. A non-empty text is parsed; unparsable or
-    out-of-range text yields None, and the caller reports the error.
+    treats an empty answer; a text of only whitespace is empty too. Other
+    text is parsed; unparsable or out-of-range text yields None, and the
+    caller reports the error.
     """
-    if text != '':
+    if text.strip() != '':
         return resolve_new(field, text)[0]
     return _new_bounds(field)[1]
 
@@ -295,10 +335,11 @@ def value_from_text(field: AskCell, text: str) -> Optional[PrefillValueType]:
 def error_from_text(field: AskCell, text: str) -> Optional[str]:
     """Return the parse or range error of a typed field's or cell's text.
 
-    Empty text is accepted when the field is nullable or has a default,
-    and otherwise reports that a value is required.
+    Empty text, or text of only whitespace, is accepted when the field is
+    nullable or has a default, and otherwise reports that a value is
+    required.
     """
-    if text != '':
+    if text.strip() != '':
         return resolve_new(field, text)[1]
     nullable, default = _new_bounds(field)
     if nullable or default is not None:
@@ -307,14 +348,19 @@ def error_from_text(field: AskCell, text: str) -> Optional[str]:
 
 
 def fake_field(field: AskField) -> AskTextField:
-    """Return the text field used to fake an unsupported typed field."""
+    """Return the text field used to fake an unsupported typed field.
+
+    It keeps the question, nullable, width hint, default and start value,
+    the last two as text, and adds the accepted format to the help.
+    """
     assert isinstance(field, NEW_FIELD_TYPES)
     hint = field_hint(field)
     note = f'Enter {hint}.'
     help_text = (note if field.help_text is None
                  else f'{field.help_text}\n{note}')
     return AskTextField(short_question=field.short_question,
-                        help_text=help_text, nullable=field.nullable,
+                        help_text=help_text, width=field.width,
+                        nullable=field.nullable,
                         default=_formatted(field.default),
                         start_value=_formatted(field.start_value))
 

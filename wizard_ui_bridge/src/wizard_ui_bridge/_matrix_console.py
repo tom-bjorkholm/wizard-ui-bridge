@@ -25,13 +25,16 @@ cell that can still be asked, also from a menu, and propagates from the
 first cell. The cells passed on the way back are walked again, so a cell
 skipped as disabled is asked if it is enabled by then, as in the base
 WizardUiBridge.ask_form(). A cell asked again starts with the answer the
-user gave it.
+user gave it; a sensitive cell, which cannot show it, keeps it on an
+empty answer.
 
 A partial validator gets each answered cell, and the whole matrix after
 a shape change; its message is shown when the matrix is not valid, its
-disabled cells are skipped, and each prefill becomes the start value of
-its cell when that cell is asked, so a nullable cell stays nullable. The
-message is advisory only: the wizard checks the returned answers.
+disabled cells are skipped, and each prefill is applied to the answers
+at once, as if the user had typed it, also to a disabled cell. It is the
+start value of its cell when that cell is asked, so a nullable cell
+stays nullable. The message is advisory only: the wizard checks the
+returned answers.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -41,7 +44,7 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING, NamedTuple, Optional, Union
 from wizard_ui_bridge.arg_types import WizardBack
 from wizard_ui_bridge.form_helpers import answer_of, initial_answer, \
-    prefilled_field
+    kept_secret, prefilled_field, typed_prefill
 from wizard_ui_bridge.matrix_cell_defs import AnswerCell, AskCell, \
     AskLabelCell, PrefillValueType
 from wizard_ui_bridge.matrix_defs import CellPosition, MatrixDimension, \
@@ -108,6 +111,8 @@ class ConsoleMatrix:
                 continue
             if isinstance(step, CellPosition):
                 passed.append(step)
+            else:
+                passed = self._in_shape(passed)
         return self._answers
 
     def _first_steps(self) -> list[Union[CellPosition, _Line, _Menu]]:
@@ -131,13 +136,22 @@ class ConsoleMatrix:
         A cell that is not an enabled input cell is passed without asking.
         """
         if isinstance(step, _Line):
-            lines, items = self._span(self._shape)
+            _, items = self._span(self._shape)
             todo[:0] = [self._position(step.line, item)
-                        for item in range(items) if step.line < lines]
+                        for item in range(items)]
         elif isinstance(step, _Menu):
             todo[:0] = self._menu(step, todo)
         elif self._askable(step):
             self._ask(step)
+
+    def _in_shape(self, passed: list[CellPosition]) -> list[CellPosition]:
+        """Return the passed cells that a resize has not deleted.
+
+        Only they can be stepped back to, so stepping back never reaches
+        a deleted cell, nor one appended again in its place.
+        """
+        return [position for position in passed
+                if _inside(position, self._shape)]
 
     def _back(self, passed: list[CellPosition]) -> list[CellPosition]:
         """Return the passed cells from the last one that can be asked.
@@ -158,14 +172,18 @@ class ConsoleMatrix:
     def _ask(self, position: CellPosition) -> None:
         """Ask one input cell, store its answer and run the validator.
 
-        The cell starts with its latest answer or prefill, if it has one.
+        The cell starts with its latest answer or prefill, if it has one;
+        an empty answer to a sensitive cell keeps its earlier answer, see
+        form_helpers.kept_secret().
         """
         cell = self._cells[position.row][position.column]
         if self._request.console_question.use_help_text and cell.help_text:
             self._bridge.show(cell.help_text)
         asked = prefilled_field(cell, self._starts[position]) \
             if position in self._starts else cell
-        value = ask_cell_value(self._bridge, self._question(position), asked)
+        value = kept_secret(cell, self._starts.get(position),
+                            ask_cell_value(self._bridge,
+                                           self._question(position), asked))
         self._starts[position] = value
         self._answers[position.row][position.column] = answer_of(cell, value)
         self._validate(position)
@@ -259,18 +277,17 @@ class ConsoleMatrix:
                    for row, column in positions)
 
     def _askable(self, position: CellPosition) -> bool:
-        """Return whether a cell is an enabled input cell of the shape."""
-        row, column = position
-        if row >= self._shape.rows or column >= self._shape.columns:
-            return False
-        is_label = isinstance(self._cells[row][column], AskLabelCell)
-        return not is_label and position not in self._disabled
+        """Return whether a cell is an enabled input cell."""
+        cell = self._cells[position.row][position.column]
+        return not isinstance(cell, AskLabelCell) \
+            and position not in self._disabled
 
     def _validate(self, changed: Optional[CellPosition],
                   quiet: bool = False) -> None:
         """Run the partial validator, if any, and keep what it returns.
 
         Its message is shown when the matrix is not valid, unless quiet.
+        Each prefill is applied to the answers and kept as a start value.
         """
         validator = self._request.partial_validator
         if validator is None:
@@ -282,6 +299,9 @@ class ConsoleMatrix:
         for position, value in valid_cell_prefills(self._cells, changed,
                                                    result.prefill_values):
             self._starts[position] = value
+            cell = self._cells[position.row][position.column]
+            self._answers[position.row][position.column] = answer_of(
+                cell, typed_prefill(cell, value))
 
     def _reshape(self, shape: MatrixDimension) -> None:
         """Change the matrix to shape, deleting or appending at the end.

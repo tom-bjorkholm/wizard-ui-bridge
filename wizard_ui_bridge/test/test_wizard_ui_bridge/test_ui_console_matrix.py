@@ -412,3 +412,132 @@ def test_back_reenabled() -> None:
     assert bridge.questions == ['Alice / Mon', 'Alice / Wed', 'Alice / Mon',
                                 'Alice / Tue', 'Alice / Wed']
     assert _values(answers)[1] == [None, 4, 5, 6]
+
+
+def _menu_name(rows: int, columns: int) -> str:
+    """Return the question of a resize menu of a shape."""
+    return f'Rows: {rows}, columns: {columns}. What next?'
+
+
+def _cell_names(cells: Sequence[tuple[int, int]]) -> list[str]:
+    """Return the questions of unlabelled cells at (row, column) pairs."""
+    return [f'Row {row + 1} / Column {column + 1}' for row, column in cells]
+
+
+def test_back_deleted_column() -> None:
+    """Back from the first menu skips a column deleted in that menu."""
+    cells: list[list[AskCell]] = [[_HOURS] * 3] * 2
+    lines = ['1', '2', '3', '2', ':b', '9', '', '4', '5', '']
+    answers, bridge = _ask(lines, cells, _dims((2, 2), (2, 3), (2, 3)))
+    assert bridge.questions == (
+        _cell_names([(0, 0), (0, 1), (0, 2)])
+        + [_menu_name(2, 3), _menu_name(2, 2)] + _cell_names([(0, 1)])
+        + [_menu_name(2, 2)] + _cell_names([(1, 0), (1, 1)])
+        + [_menu_name(2, 2)])
+    assert _values(answers) == [[1, 9], [4, 5]]
+
+
+def test_back_column_again() -> None:
+    """Back walks each cell once after a column is deleted and appended.
+
+    The cell of the deleted column is asked again when the column comes
+    back, and stepping back twice from the menu then reaches the cell
+    before it, not the same cell a second time.
+    """
+    cells: list[list[AskCell]] = [[_HOURS] * 3] * 2
+    lines = ['1', '2', '3', '2', '2', '33', ':b', ':b', '22', '', '', '4',
+             '5', '6', '']
+    answers, bridge = _ask(lines, cells, _dims((2, 2), (2, 3), (2, 3)))
+    assert bridge.questions == (
+        _cell_names([(0, 0), (0, 1), (0, 2)])
+        + [_menu_name(2, 3), _menu_name(2, 2)] + _cell_names([(0, 2)])
+        + [_menu_name(2, 3)] + _cell_names([(0, 2), (0, 1), (0, 2)])
+        + [_menu_name(2, 3)] + _cell_names([(1, 0), (1, 1), (1, 2)])
+        + [_menu_name(2, 3)])
+    assert _values(answers) == [[1, 22, 33], [4, 5, 6]]
+
+
+def test_back_row_again() -> None:
+    """Back walks each cell once after a row is deleted and appended."""
+    cells: list[list[AskCell]] = [[_HOURS] * 2] * 3
+    lines = ['1', '2', '2', '3', '4', '3', '2', '5', '6', ':b', ':b', ':b',
+             '', '', '', '']
+    answers, bridge = _ask(lines, cells, _dims((1, 2), (3, 2), (1, 2)))
+    assert bridge.questions[-6:] == (
+        _cell_names([(1, 1), (1, 0), (0, 1), (1, 0), (1, 1)])
+        + [_menu_name(2, 2)])
+    assert _values(answers) == [[1, 2], [5, 6]]
+
+
+def test_zero_items() -> None:
+    """A matrix may end with a row of no columns, or with no rows."""
+    cells: list[list[AskCell]] = [[_HOURS]]
+    dims = _dims((0, 0), (1, 1), (1, 1))
+    answers, bridge = _ask(['1', '3', ''], cells, dims)
+    assert bridge.menus[1] == ['1: Done (default)', '2: Delete last row',
+                               '3: Append column']
+    assert _values(answers) == [[]]
+    answers, _ = _ask(['1', '2', ''], cells, dims)
+    assert not answers
+
+
+def _all_disabled(answers: AnswerCells, changed: Optional[CellPosition]
+                  ) -> PartMatrixValidationRes:
+    """Disable every cell of the matrix."""
+    _ = changed
+    return PartMatrixValidationRes(True, '', disable_cells=tuple(
+        _POS(row, column) for row, line in enumerate(answers)
+        for column in range(len(line))))
+
+
+@pytest.mark.parametrize('cells, validator', [
+    ([[_HOURS]], None), ([[AskLabelCell('Name')]], None),
+    ([[_HOURS]], _all_disabled)])
+def test_back_nothing_asked(cells: list[list[AskCell]],
+                            validator: Optional[PartialMatrixValidator]
+                            ) -> None:
+    """Back from a menu with no cell to step back to leaves the matrix.
+
+    This holds for a matrix starting with no rows, one of labels only,
+    and one whose every input cell the validator disables.
+    """
+    start = (0, 1) if validator is None and cells == [[_HOURS]] else (1, 1)
+    with pytest.raises(WizardBack):
+        _ask([':b'], cells, _dims((0, 1), (2, 1), start), validator=validator)
+
+
+@pytest.mark.parametrize('token, error', [(':c', WizardCancelLevel),
+                                          (':q', WizardAbort)])
+def test_menu_navigation(token: str, error: type[Exception]) -> None:
+    """Cancel and abort from a resize menu are passed on to the wizard."""
+    cells = _grid(['Alice'])
+    with pytest.raises(error):
+        _ask(['1', '2', token], cells, _dims((2, 2), (2, 3), (2, 3)))
+
+
+def test_back_no_first_menu() -> None:
+    """Walking again after a back into the first row skips the first menu.
+
+    The first menu sets the width before the other rows are asked, and
+    the width was set already, so the next row is asked at once.
+    """
+    cells: list[list[AskCell]] = [[_HOURS] * 3] * 2
+    lines = ['1', '2', '3', '', '4', ':b', ':b', '', '5', '6', '7', '']
+    answers, bridge = _ask(lines, cells, _dims((2, 2), (2, 3), (2, 3)))
+    assert bridge.questions == (
+        _cell_names([(0, 0), (0, 1), (0, 2)]) + [_menu_name(2, 3)]
+        + _cell_names([(1, 0), (1, 1), (1, 0), (0, 2), (1, 0), (1, 1),
+                       (1, 2)])
+        + [_menu_name(2, 3)])
+    assert _values(answers) == [[1, 2, 3], [5, 6, 7]]
+
+
+def test_first_menu_help() -> None:
+    """The first menu explains going on, in the words of column order."""
+    cells = _grid(['Alice', 'Bob'])
+    lines = ['1', ':?', '', '2', '3', '4', '']
+    _, bridge = _ask(lines, cells, _dims((2, 3), (3, 3), (2, 3)),
+                     console=_COLUMNS)
+    shown = bridge.out.getvalue()
+    assert 'Next column goes on to ask the other columns.' in shown
+    assert 'Append adds a column or row at the end' in shown

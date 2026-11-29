@@ -13,10 +13,9 @@ gives the start value and never None, as before start_value existed.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-import warnings
 from typing import Callable, Generic, NamedTuple, Optional, TypedDict, \
     TypeVar, Union
-from wizard_ui_bridge._help import accepts_keyword
+from wizard_ui_bridge._help import accepts_keyword, warn_deprecated
 
 _V = TypeVar('_V')
 _D = TypeVar('_D')
@@ -50,8 +49,7 @@ def start_args(method: Callable[..., object], start_value: Optional[_V],
     if accepts_keyword(method, 'start_value'):
         return StartArgs(default, nullable, {'start_value': start_value})
     name = getattr(method, '__qualname__', repr(method))
-    warnings.warn(f'{name}() does not accept the keyword-only parameter '
-                  'start_value. This is deprecated; please add it. The '
-                  'start value is passed as the default instead.',
-                  DeprecationWarning, stacklevel=3)
+    warn_deprecated(f'{name}() does not accept the keyword-only parameter '
+                    'start_value. This is deprecated; please add it. The '
+                    'start value is passed as the default instead.')
     return StartArgs(start_value, False, {})

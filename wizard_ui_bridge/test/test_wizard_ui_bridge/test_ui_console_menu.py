@@ -171,3 +171,39 @@ def test_null_choice_form(answer: str, expected: Optional[str]) -> None:
     answers = bridge.ask_form('Fill in', [field])
     assert answers == [AnswerChoiceField(field, expected)]
     assert '0: (none)' in out_file.getvalue()
+
+
+@pytest.mark.parametrize('answer, expected', [
+    ('3', '3'), ('1', '1'), ('2', '2')])
+def test_choice_named_number(answer: str, expected: str) -> None:
+    """A choice named like a number is picked by its name, not its place."""
+    bridge, _, _ = _menu(answer + '\n')
+    assert bridge.ask_choice('Floor?', choices=('3', '1', '2')) == expected
+
+
+def test_multi_named_number() -> None:
+    """A multi-choice named like numbers is picked by name, too."""
+    bridge, _, _ = _menu('3, 1\n')
+    assert bridge.ask_multi('Floors?', choices=('3', '1', '2')) == ['3', '1']
+
+
+@pytest.mark.parametrize('answer', ['  ', ',', ' , ,'])
+def test_multi_blank(answer: str) -> None:
+    """An answer naming no choice is empty: it selects the default."""
+    bridge, _, _ = _menu(answer + '\n')
+    assert bridge.ask_multi('Color?', choices=_COLORS,
+                            default=['red']) == ['red']
+
+
+def test_multi_blank_start() -> None:
+    """An answer naming no choice keeps the start value."""
+    bridge, _, _ = _menu(',\n')
+    assert bridge.ask_multi('Color?', choices=_COLORS, default=['red'],
+                            start_value=['blue']) == ['blue']
+
+
+def test_choice_blank() -> None:
+    """An answer of only whitespace selects the default choice."""
+    bridge, _, _ = _menu('   \n')
+    assert bridge.ask_choice('Color?', choices=_COLORS,
+                             default='green') == 'green'

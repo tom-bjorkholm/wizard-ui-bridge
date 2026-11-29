@@ -12,12 +12,17 @@ from wizard_tk_bridge.close_binding import bind_close, _close_events, \
 from .gui_test_helpers import gui_root, press_close
 
 
-def test_events_windows(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test Windows adds the Ctrl-W close shortcut, other platforms not."""
-    monkeypatch.setattr(sys, 'platform', 'win32')
-    assert _close_events() == ['<Command-w>', '<Control-w>']
-    monkeypatch.setattr(sys, 'platform', 'darwin')
-    assert _close_events() == ['<Command-w>']
+@pytest.mark.parametrize('platform, events', [
+    ('darwin', ['<Command-w>']), ('win32', ['<Control-w>']), ('linux', [])])
+def test_close_events(monkeypatch: pytest.MonkeyPatch, platform: str,
+                      events: list[str]) -> None:
+    """Test Cmd-W is bound on macOS only and Ctrl-W on Windows only.
+
+    Tk reads Command as the Mod1 modifier on other platforms, which is
+    Alt on X11 and may be NumLock on Windows, so it is not bound there.
+    """
+    monkeypatch.setattr(sys, 'platform', platform)
+    assert _close_events() == events
 
 
 def test_close_default() -> None:
@@ -44,12 +49,12 @@ def test_close_custom() -> None:
     ('darwin', False), ('linux', False), ('win32', True)])
 def test_events(monkeypatch: pytest.MonkeyPatch, platform: str,
                 ctrl: bool) -> None:
-    """Test Cmd-W is always bound and Ctrl-W only on Windows."""
+    """Test Cmd-W is bound only on macOS and Ctrl-W only on Windows."""
     monkeypatch.setattr(sys, 'platform', platform)
     with gui_root() as root:
         win = tk.Toplevel(root)
         bind_close(win)
-        assert win.bind('<Command-w>')
+        assert bool(win.bind('<Command-w>')) is (platform == 'darwin')
         assert bool(win.bind('<Control-w>')) is ctrl
         win.destroy()
 

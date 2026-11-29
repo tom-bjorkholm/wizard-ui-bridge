@@ -22,7 +22,7 @@ from wizard_ui_bridge import AskField, AskFields, AskFloatField, \
     AskDateField, AskTextField, AskChoiceField, AnswerField, AnswerFields, \
     AnswerFloatField, AnswerDateField, AnswerTextField, \
     PartFormValidationResult, LiveFormValidator, PartialFormValidator, \
-    PrefillValues, WizardUiBridge
+    PrefillValues, PrefillValueType, WizardUiBridge
 from wizard_ui_bridge.form_helpers import initial_answer, live_validator_of
 
 
@@ -38,17 +38,20 @@ def _shown_answer(field: AskField, text: Optional[str]) -> AnswerField:
 class _FakeBridge(WizardUiBridge):
     """A form bridge that supports only the original field kinds.
 
-    It records the fields and validator ask_form() was given and returns
-    a scripted text answer for each shown field, so a test can inspect the
-    faked form and drive the wrapped validator directly.
+    It records the fields, re-ask reason and validator ask_form() was
+    given and returns a scripted text answer for each shown field, so a
+    test can inspect the faked form and drive the wrapped validator
+    directly. Each later round of texts answers the form when it is asked
+    again; the last round answers every further time.
     """
 
-    def __init__(self, texts: dict[int, str],
+    def __init__(self, texts: dict[int, str], *later: dict[int, str],
                  support_all: bool = False) -> None:
-        """Store the scripted per-index texts and the support policy."""
-        self._texts = texts
+        """Store the scripted rounds of per-index texts and the policy."""
+        self._rounds = [texts, *later]
         self._support_all = support_all
         self.seen: list[AskField] = []
+        self.reasons: list[Optional[str]] = []
         self.validator: Optional[LiveFormValidator] = None
 
     def supports_form_field(self, field: AskField) -> bool:
@@ -67,14 +70,18 @@ class _FakeBridge(WizardUiBridge):
                  live_validator: Optional[LiveFormValidator] = None
                  ) -> AnswerFields:
         """Record the shown fields and validator; return scripted answers."""
-        _ = (long_question, re_ask_reason)
+        _ = long_question
         self.validator = live_validator_of(partial_validator, live_validator)
-        return self._answers(ask_fields)
+        return self._answers(ask_fields, re_ask_reason)
 
-    def _answers(self, ask_fields: AskFields) -> AnswerFields:
-        """Record the shown fields and return their scripted answers."""
+    def _answers(self, ask_fields: AskFields,
+                 reason: Optional[str]) -> AnswerFields:
+        """Record the shown fields and reason; return the next answers."""
         self.seen = list(ask_fields)
-        return [_shown_answer(field, self._texts.get(index))
+        self.reasons.append(reason)
+        texts = self._rounds.pop(0) if len(self._rounds) > 1 \
+            else self._rounds[0]
+        return [_shown_answer(field, texts.get(index))
                 for index, field in enumerate(self.seen)]
 
 
@@ -99,9 +106,9 @@ class _OldBridge(_FakeBridge):
                  partial_validator: Optional[PartialFormValidator] = None
                  ) -> AnswerFields:
         """Record the shown fields and validator; return scripted answers."""
-        _ = (long_question, re_ask_reason)
+        _ = long_question
         self.old_validator = partial_validator
-        return self._answers(ask_fields)
+        return self._answers(ask_fields, re_ask_reason)
 
 
 # pylint: disable-next=abstract-method
@@ -199,7 +206,7 @@ def test_fake_guidance() -> None:
                changed: Optional[int]) -> PartFormValidationResult:
         _ = (answers, changed)
         return PartFormValidationResult(True, '')
-    bridge = _FakeBridge({0: 'x'})
+    bridge = _FakeBridge({0: 'x'}, {0: '2.5'})
     wrapped = _drive(bridge, fields, caller)
     result = wrapped([AnswerTextField(_text_field(bridge, 0), 'x')], 0)
     assert result.is_valid is False
@@ -251,28 +258,42 @@ def test_fake_caller_invalid() -> None:
     bridge = _FakeBridge({0: '2024-05-06'})
     wrapped = _drive(bridge, fields, caller)
     faked = AnswerTextField(_text_field(bridge, 0), '2024-05-06')
-    result = wrapped([faked], 0)
+    result = wrapped([faked], None)
     assert result.is_valid is False
     assert result.message == 'nope'
     assert result.prefill_values == ((0, '2024-01-01'),)
+    assert not wrapped([faked], 0).prefill_values
 
 
-def test_fake_prefill_kept() -> None:
-    """A prefill for a non-faked or out-of-range row passes unchanged."""
+@pytest.mark.parametrize('prefill, error', [
+    ((1, 'kept'), None), ((5, 'far'), IndexError),
+    ((1, 3.5), TypeError), ((2, 3.5), TypeError)])
+def test_fake_prefill_checked(prefill: tuple[int, PrefillValueType],
+                              error: Optional[type[Exception]]) -> None:
+    """A prefill is checked against the requested field, faked or not.
+
+    A prefill for a non-faked row passes unchanged. A row outside the
+    form, or a value of the wrong type, is a validator bug that raises as
+    it does for a form with no faked field, also for a faked date row.
+    """
     name = AskTextField('A', None)
-    fields: list[AskField] = [name, AskDateField('D', None)]
+    fields: list[AskField] = [AskFloatField('R', None), name,
+                              AskDateField('D', None)]
 
     def caller(answers: AnswerFields,
                changed: Optional[int]) -> PartFormValidationResult:
         _ = (answers, changed)
-        prefill: PrefillValues = ((0, 'kept'), (5, 'far'))
-        return PartFormValidationResult(True, '', (), prefill)
-    bridge = _FakeBridge({0: 'Tom', 1: '2024-05-06'})
+        return PartFormValidationResult(True, '', (), (prefill,))
+    bridge = _FakeBridge({0: '1', 1: 'Tom', 2: '2024-05-06'})
     wrapped = _drive(bridge, fields, caller)
-    answers = [AnswerTextField(name, 'Tom'),
-               AnswerTextField(_text_field(bridge, 1), '2024-05-06')]
-    result = wrapped(answers, 0)
-    assert result.prefill_values == ((0, 'kept'), (5, 'far'))
+    answers = [AnswerTextField(_text_field(bridge, 0), '1'),
+               AnswerTextField(name, 'Tom'),
+               AnswerTextField(_text_field(bridge, 2), '2024-05-06')]
+    if error is None:
+        assert wrapped(answers, 0).prefill_values == (prefill,)
+    else:
+        with pytest.raises(error):
+            wrapped(answers, 0)
 
 
 def _text_field(bridge: _FakeBridge, index: int) -> AskTextField:
@@ -338,6 +359,7 @@ def test_fake_deprecated() -> None:
         bridge.ask_form_w_fake('Q', [AskFloatField('R', None)],
                                partial_validator=old)
     assert len(record) == 1
+    assert record[0].filename == __file__
     assert bridge.validator is not None
     bridge.validator([AnswerTextField(_text_field(bridge, 0), '3.5')], None)
     assert calls == [0]

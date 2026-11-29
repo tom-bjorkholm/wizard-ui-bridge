@@ -32,6 +32,19 @@ def test_shift_month(year: int, month: int, action: str,
     assert shift_month(year, month, action) == expected
 
 
+@pytest.mark.parametrize('year, month, action, expected', [
+    (date.min.year, 6, 'prev_year', (date.min.year, 6)),
+    (date.max.year, 6, 'next_year', (date.max.year, 6)),
+    (date.min.year, 1, 'prev_month', (date.min.year, 1)),
+    (date.max.year, 12, 'next_month', (date.max.year, 12)),
+    (date.min.year + 1, 1, 'prev_year', (date.min.year, 1)),
+    (date.max.year - 1, 12, 'next_year', (date.max.year, 12))])
+def test_shift_month_edges(year: int, month: int, action: str,
+                           expected: tuple[int, int]) -> None:
+    """Test a step past the supported date range keeps the shown month."""
+    assert shift_month(year, month, action) == expected
+
+
 @pytest.mark.parametrize('day, lo, hi, expected', [
     (date(2026, 7, 1), None, None, False),
     (date(2025, 1, 1), date(2026, 1, 1), None, True),

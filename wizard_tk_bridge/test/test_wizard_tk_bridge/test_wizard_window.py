@@ -25,7 +25,7 @@ def test_choice_list_shown() -> None:
     with gui_root() as root:
         window = WizardWindow(tk.Frame(root))
         # pylint: disable-next=protected-access
-        listbox = window._choice_list(['a', 'b', 'c'], None, 'browse')
+        listbox = window._choice_list(['a', 'b', 'c'], [], 'browse')
         assert listbox.size() == 3
         assert listbox.winfo_manager() == 'pack'
         window.close()
@@ -101,20 +101,13 @@ def test_pick_one_none() -> None:
 
 
 def test_choice_preselect() -> None:
-    """Test a default choice is preselected in the single-choice list.
-
-    A string default marks one row, while a sequence default marks each
-    of its rows, so the list opens with the configured values selected.
-    """
+    """Test the preset rows are selected when the list opens."""
     with gui_root() as root:
         window = WizardWindow(tk.Frame(root))
         # pylint: disable-next=protected-access
-        listbox = window._choice_list(['a', 'b', 'c'], 'b', 'browse')
+        listbox = window._choice_list(['a', 'b', 'c'], [0, 2], 'multiple')
         selected = listbox.curselection()  # type: ignore[no-untyped-call]
-        assert list(selected) == [1]
-        # pylint: disable-next=protected-access
-        assert WizardWindow._preset_indexes(['a', 'b', 'c'],
-                                            ['a', 'c']) == [0, 2]
+        assert list(selected) == [0, 2]
         window.close()
 
 

@@ -90,7 +90,8 @@ def _wheel_events(window: tk.Misc) -> dict[str, str]:
     a MouseWheel event, and binding those buttons there would answer the
     side buttons of a mouse instead.
     """
-    if window.tk.call('tk', 'windowingsystem') == 'x11':
+    if tk.TkVersion < 9.0 \
+            and window.tk.call('tk', 'windowingsystem') == 'x11':
         return {**WHEEL_EVENTS, **X11_WHEEL_EVENTS}
     return WHEEL_EVENTS
 

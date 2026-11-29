@@ -152,13 +152,19 @@ class _PickerScreen(_PathPick, ModalScreen[Optional[str]]):
         yield Footer()
 
     @on(Button.Pressed, '#submit')
-    def _submit_clicked(self, _event: Button.Pressed) -> None:
-        """Submit the picked path when the submit button is pressed."""
+    def _submit_clicked(self, event: Button.Pressed) -> None:
+        """Submit the picked path when the submit button is pressed.
+
+        The press is stopped here, so the host form or matrix behind the
+        picker does not take it for its own submit button.
+        """
+        event.stop()
         self.action_submit()
 
     @on(Button.Pressed, '#cancel')
-    def _cancel_clicked(self, _event: Button.Pressed) -> None:
+    def _cancel_clicked(self, event: Button.Pressed) -> None:
         """Close without changing the field when cancel is pressed."""
+        event.stop()
         self.action_cancel()
 
     def action_cancel(self) -> None:

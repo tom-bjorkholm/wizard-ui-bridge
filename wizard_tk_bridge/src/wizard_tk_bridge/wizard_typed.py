@@ -26,6 +26,7 @@ from typing import Optional, TypeVar
 from wizard_ui_bridge import AskCell, AskFloatCell, AskDateCell, \
     AskTimeCell, AskDateTimeCell, AskDurationCell, PrefillValueType
 from wizard_ui_bridge.form_defs import value_out_of_range
+from wizard_ui_bridge.matrix_cell_defs import has_time_zone
 
 # The module constants and the parsing, formatting, range-check and
 # answer-wrapping functions below intentionally mirror parts of
@@ -44,6 +45,9 @@ DURATION_HINT = "a duration as '<days> d HH:MM:SS' or a number of seconds"
 _TYPED_CELLS = (AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell,
                 AskDurationCell)
 _DURATION_RE = re.compile(r'^(?:(\d+)\s*d\s+)?(\d+):(\d+):(\d+(?:\.\d+)?)$')
+# A time of day of 24:00, the end of a day, with optional zero seconds,
+# not a part of a longer clock or of a time zone offset.
+_DAY_END_RE = re.compile(r'(?<![\d:+-])24:00(?::00(?:\.0+)?)?(?![\d:.])')
 _Ordered = TypeVar('_Ordered', float, date, time, datetime, timedelta)
 
 
@@ -64,19 +68,37 @@ def parse_date(text: str) -> Optional[date]:
         return None
 
 
+def _day_end(text: str) -> tuple[str, bool]:
+    """Return text with a time of 24:00 as 00:00, and whether it was.
+
+    People write 24:00 for the end of a day, which is 00:00 of the next
+    day. Only some Python versions read it, so it is read here.
+    """
+    replaced, count = _DAY_END_RE.subn('00:00', text.strip(), count=1)
+    return (replaced, count == 1)
+
+
 def parse_time(text: str) -> Optional[time]:
-    """Return an ISO time from text, or None when not a valid time."""
+    """Return an ISO time from text, or None when not a valid time.
+
+    A time of 24:00 is the same time of day as 00:00.
+    """
     try:
-        return time.fromisoformat(text.strip())
+        return time.fromisoformat(_day_end(text)[0])
     except ValueError:
         return None
 
 
 def parse_datetime(text: str) -> Optional[datetime]:
-    """Return an ISO date-time from text, or None when not valid."""
+    """Return an ISO date-time from text, or None when not valid.
+
+    A time of 24:00 is 00:00 of the next day.
+    """
+    clock, day_end = _day_end(text)
     try:
-        return datetime.fromisoformat(text.strip())
-    except ValueError:
+        moment = datetime.fromisoformat(clock)
+        return moment + timedelta(days=1) if day_end else moment
+    except (ValueError, OverflowError):
         return None
 
 
@@ -106,13 +128,17 @@ def _seconds_delta(seconds: float) -> Optional[timedelta]:
 
 
 def _parts_delta(groups: tuple[Optional[str], ...]) -> Optional[timedelta]:
-    """Return a duration built from matched day and clock groups."""
+    """Return a duration built from matched day and clock groups.
+
+    Python refuses to convert a run of digits longer than its integer
+    string limit, a ValueError, which is as unusable as an overflow.
+    """
     days, hours, minutes, seconds = groups
     assert hours is not None and minutes is not None and seconds is not None
     try:
         return timedelta(days=int(days or 0), hours=int(hours),
                          minutes=int(minutes), seconds=float(seconds))
-    except OverflowError:
+    except (OverflowError, ValueError):
         return None
 
 
@@ -193,9 +219,17 @@ def _resolve(field: AskCell,
 def _checked(value: Optional[_Ordered], field: AskCell,
              minimum: Optional[_Ordered], maximum: Optional[_Ordered]
              ) -> tuple[Optional[PrefillValueType], Optional[str]]:
-    """Return value and no error, or None and the reason it is unusable."""
+    """Return value and no error, or None and the reason it is unusable.
+
+    A time with a time zone cannot be compared with one without, so the
+    user is asked for a value like the bounds, which all agree on it.
+    """
     if value is None:
         return (None, f'Please enter {field_hint(field)}.')
+    bound = minimum if minimum is not None else maximum
+    if bound is not None and has_time_zone(value) != has_time_zone(bound):
+        need = 'with' if has_time_zone(bound) else 'without'
+        return (None, f'Please enter {field_hint(field)} {need} a time zone.')
     if value_out_of_range(value, minimum, maximum):
         return (None, ordered_range_error(minimum, maximum))
     return (value, None)
@@ -211,11 +245,11 @@ def default_text(field: AskCell) -> str:
 def typed_value(field: AskCell, text: str) -> Optional[PrefillValueType]:
     """Return the typed value of a typed field for its widget text.
 
-    An empty text yields the field default. A non-empty text is parsed;
-    unparsable or out-of-range text yields None, and the caller reports
-    the error separately through typed_error().
+    An empty text, or one of only whitespace, yields the field default.
+    Other text is parsed; unparsable or out-of-range text yields None,
+    and the caller reports the error separately through typed_error().
     """
-    if text == '':
+    if text.strip() == '':
         return _default_of(field)
     return _resolve(field, text)[0]
 
@@ -223,10 +257,11 @@ def typed_value(field: AskCell, text: str) -> Optional[PrefillValueType]:
 def typed_error(field: AskCell, text: str) -> Optional[str]:
     """Return the parse or range error of a typed field's widget text.
 
-    Empty text is accepted when the field is nullable or has a default,
-    and otherwise reports that a value is required.
+    Empty text, or text of only whitespace, is accepted when the field is
+    nullable or has a default, and otherwise reports that a value is
+    required.
     """
-    if text != '':
+    if text.strip() != '':
         return _resolve(field, text)[1]
     assert isinstance(field, _TYPED_CELLS)
     if field.nullable or field.default is not None:
@@ -247,6 +282,8 @@ def calendar_seed(field: AskCell, text: str
 
     A date-time field's bounds are its date parts, so the calendar offers
     the acceptable days and the field itself validates the exact value.
+    The seed is the typed date, else the default, else today moved within
+    the bounds, so an empty entry opens on a month with days to pick.
     """
     if isinstance(field, AskDateCell):
         parsed = parse_date(text)
@@ -256,8 +293,19 @@ def calendar_seed(field: AskCell, text: str
         parsed = date_of(parse_datetime(text))
         minimum = date_of(field.min_value)
         maximum = date_of(field.max_value)
-    seed = parsed or date_of(field.default) or date.today()
+    seed = parsed or date_of(field.default) \
+        or _clamped(date.today(), minimum, maximum)
     return (seed, minimum, maximum)
+
+
+def _clamped(day: date, minimum: Optional[date],
+             maximum: Optional[date]) -> date:
+    """Return day, moved to the nearer bound when it lies outside them."""
+    if minimum is not None and day < minimum:
+        return minimum
+    if maximum is not None and day > maximum:
+        return maximum
+    return day
 
 
 def combined_text(field: AskCell, picked: date, current: str) -> str:

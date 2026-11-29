@@ -6,7 +6,7 @@
 
 import tkinter as tk
 import tkinter.font as tkfont
-from typing import Optional
+from typing import Callable, Optional
 import pytest
 from wizard_ui_bridge import AnswerCells, AskCell, CellPosition, \
     MatrixCellSpec, MatrixConsoleQuestion, MatrixDimension, \
@@ -324,6 +324,44 @@ def test_matrix_no_rows() -> None:
         editor.add_row()
         assert editor.shape == MatrixDimension(1, 2)
         assert editor.answers() == [[None, None]]
+
+
+@pytest.mark.parametrize('high, start, grow, grown', [
+    (MatrixDimension(2, 0), MatrixDimension(1, 0), MatrixEditor.add_row,
+     MatrixDimension(2, 0)),
+    (MatrixDimension(0, 2), MatrixDimension(0, 1), MatrixEditor.add_column,
+     MatrixDimension(0, 2))])
+def test_matrix_empty_line(monkeypatch: pytest.MonkeyPatch,
+                           high: MatrixDimension, start: MatrixDimension,
+                           grow: Callable[[MatrixEditor], None],
+                           grown: MatrixDimension) -> None:
+    """Test a line appended to a matrix with no cells across gets no focus.
+
+    A row added to a matrix of no columns, or a column added to one of no
+    rows, holds no cell at all, so there is nothing to focus.
+    """
+    focused = record_focus(monkeypatch)
+    with gui_root() as root:
+        dims = MatrixDimensions(MatrixDimension(0, 0), high, start)
+        editor, _ = _build(root, _request(_SHEET, dims))
+        grow(editor)
+        assert editor.shape == grown
+        assert editor.answers() == [[]] * grown.rows
+        assert not focused
+
+
+def test_remove_last_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test deleting the focused only row leaves no cell to focus."""
+    focused = record_focus(monkeypatch)
+    with gui_root() as root:
+        dims = MatrixDimensions(MatrixDimension(0, 2), MatrixDimension(1, 2),
+                                MatrixDimension(1, 2))
+        editor, _ = _build(root, _request([[_HOURS, _HOURS]], dims))
+        _focus_on(editor, _entry(editor, 0, 1), monkeypatch)
+        editor.remove_row()
+        assert editor.shape == MatrixDimension(0, 2)
+        assert editor.answers() == []
+        assert not focused
 
 
 def _button_states(root: tk.Misc) -> dict[str, str]:

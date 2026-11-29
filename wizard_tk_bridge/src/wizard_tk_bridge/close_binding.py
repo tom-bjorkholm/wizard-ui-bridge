@@ -3,8 +3,9 @@
 
 On macOS the Tk toolkit does not close a window when the user presses
 Cmd-W, so every secondary window binds that key here. Cmd-W is bound on
-every platform, where it is harmless without a Command key, and Ctrl-W is
-added on Windows, its customary close-window shortcut. The bound action
+macOS only: elsewhere Tk reads Command as the Mod1 modifier, which is
+Alt on X11 and may stand for NumLock on Windows. Ctrl-W is bound on
+Windows, its customary close-window shortcut. The bound action
 defaults to destroying the window but may be the window's own cancel or
 abort handler, so the key behaves exactly like the window close button.
 """
@@ -21,9 +22,11 @@ CLOSE_ACCELERATOR = 'Command-W'
 
 def _close_events() -> list[str]:
     """Return the key patterns that close a window on this platform."""
+    if sys.platform == 'darwin':
+        return ['<Command-w>']
     if sys.platform.startswith('win'):
-        return ['<Command-w>', '<Control-w>']
-    return ['<Command-w>']
+        return ['<Control-w>']
+    return []
 
 
 def _perform_close(win: tk.Toplevel,

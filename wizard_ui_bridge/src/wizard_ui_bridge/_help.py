@@ -13,8 +13,11 @@ keeps working until it is updated.
 # MIT License
 
 import inspect
+import os
 import warnings
 from typing import Callable, Optional, TypedDict
+
+_PACKAGE_DIR = os.path.dirname(__file__)
 
 
 class HelpKwargs(TypedDict, total=False):
@@ -33,15 +36,30 @@ def help_kwargs(method: Callable[..., object],
     if accepts_keyword(method, 'help_text'):
         return {'help_text': help_text}
     name = getattr(method, '__qualname__', repr(method))
-    warnings.warn(f'{name}() does not accept the keyword-only parameter '
-                  'help_text. This is deprecated; please add it.',
-                  DeprecationWarning, stacklevel=3)
+    warn_deprecated(f'{name}() does not accept the keyword-only parameter '
+                    'help_text. This is deprecated; please add it.')
     return {}
 
 
+def warn_deprecated(message: str) -> None:
+    """Warn of a deprecated use, naming the caller outside this package.
+
+    The warning is attributed to the first line of code outside this
+    package on the way here, such as the wizard's call, not to a line of
+    this package, so the caller's warning filters apply to it.
+    """
+    warnings.warn(message, DeprecationWarning,
+                  skip_file_prefixes=(_PACKAGE_DIR,))
+
+
 def accepts_keyword(method: Callable[..., object], name: str) -> bool:
-    """Return whether method takes the keyword name, or any **kwargs."""
+    """Return whether method takes the keyword name, or any **kwargs.
+
+    A positional-only parameter of that name cannot be given by keyword.
+    """
     parameters = inspect.signature(method).parameters
-    return name in parameters or any(
-        parameter.kind is inspect.Parameter.VAR_KEYWORD
-        for parameter in parameters.values())
+    named = parameters.get(name)
+    if named is not None:
+        return named.kind is not inspect.Parameter.POSITIONAL_ONLY
+    return any(parameter.kind is inspect.Parameter.VAR_KEYWORD
+               for parameter in parameters.values())

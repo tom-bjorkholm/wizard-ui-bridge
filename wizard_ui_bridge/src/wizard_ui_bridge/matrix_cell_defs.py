@@ -44,6 +44,7 @@ Enter keeps and offers ':e' to empty the input.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Generic, Optional, Protocol, Sequence, TypeVar, Union
 from pathlib import Path
@@ -79,16 +80,44 @@ def value_out_of_range(value: _OrderedT, minimum: Optional[_OrderedT],
     return below or above
 
 
+def has_time_zone(value: object) -> bool:
+    """Return whether value is a time or date-time with a time zone.
+
+    Python cannot compare such a value with one without a time zone.
+    """
+    return isinstance(value, (time, datetime)) \
+        and value.utcoffset() is not None
+
+
 def check_bounds(minimum: Optional[_OrderedValue],
                  maximum: Optional[_OrderedValue],
                  default: Optional[_OrderedValue],
                  start_value: Optional[_OrderedValue] = None) -> None:
-    """Raise ValueError when ordered bounds, default or start disagree."""
+    """Raise ValueError when ordered bounds, default or start disagree.
+
+    Each given value must also be one a user can type back: a float must
+    be finite and a duration must not be negative. Times and date-times
+    must all have a time zone or all have none, so that they compare.
+    """
+    given = [value for value in (minimum, maximum, default, start_value)
+             if value is not None]
+    for item in given:
+        _check_typable(item)
+    if len({has_time_zone(item) for item in given}) > 1:
+        raise ValueError('times must all have a time zone, or all have none')
     if minimum is not None and maximum is not None and minimum > maximum:
         raise ValueError('min_value must not exceed max_value')
     for name, value in (('default', default), ('start_value', start_value)):
         if value is not None and value_out_of_range(value, minimum, maximum):
             raise ValueError(f'{name} is out of the allowed range')
+
+
+def _check_typable(value: _OrderedValue) -> None:
+    """Raise ValueError for a float or duration a user cannot type."""
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError('a float value must be finite')
+    if isinstance(value, timedelta) and value < timedelta(0):
+        raise ValueError('a duration must not be negative')
 
 
 @dataclass
@@ -111,16 +140,21 @@ class AskCellCommon:
                button beside it such as Browse or Pick, and the list of a
                multi-choice cell. On a label cell it is the width at which
                the text wraps. A yes/no check box has no text part, so it
-               ignores the hint. It is keyword-only, and must be at least
-               1, or ValueError is raised.
+               ignores the hint. It is keyword-only, and must be an int of
+               at least 1: any other type, a bool included, raises
+               TypeError, and a smaller int raises ValueError.
     """
 
     help_text: Optional[str]
     width: Optional[int] = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
-        """Check that a width hint is at least one character."""
-        if self.width is not None and self.width < 1:
+        """Check that a width hint is a whole number of characters."""
+        if self.width is None:
+            return
+        if isinstance(self.width, bool) or not isinstance(self.width, int):
+            raise TypeError('width must be an int')
+        if self.width < 1:
             raise ValueError('width must be at least 1')
 
 
@@ -275,7 +309,7 @@ class AskYesNoCell(AskCellCommon):
                  start_value is given, and the user can change it.
         start_value: The value the check box or toggle starts with, or
                      None to start with the default. Keyword-only. See
-                     START_VALUE_DOC.
+                     Start value in the module docstring.
     """
 
     default: bool

@@ -142,3 +142,18 @@ def test_enum_members() -> None:
 def test_enum_exported() -> None:
     """The enum is part of the package public API."""
     assert 'UiBridgeType' in wizard_ui_bridge.__all__
+
+
+def test_all_resolves() -> None:
+    """Every public name of the package resolves to an object."""
+    missing = [name for name in wizard_ui_bridge.__all__
+               if getattr(wizard_ui_bridge, name, None) is None]
+    assert not missing
+    assert len(set(wizard_ui_bridge.__all__)) == len(wizard_ui_bridge.__all__)
+
+
+def test_unknown_attribute() -> None:
+    """An unknown name raises AttributeError, not an import of Textual."""
+    with pytest.raises(AttributeError, match="no attribute 'Missing'"):
+        _ = wizard_ui_bridge.Missing
+    assert not hasattr(wizard_ui_bridge, 'Missing')

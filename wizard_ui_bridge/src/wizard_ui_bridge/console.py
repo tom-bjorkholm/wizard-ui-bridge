@@ -26,7 +26,8 @@ from wizard_ui_bridge.form_defs import AskField, \
     ALL_ASK_FIELD_TYPES
 from wizard_ui_bridge.bridge_helpers import check_text_args, \
     text_answer, ask_yes_no, ask_one, ask_many, run_table, int_text, \
-    question_with_default, NO_CHOICE, ERASE_TOKEN
+    question_with_default, NO_CHOICE, ERASE_TOKEN, check_row_bounds, \
+    check_table_rows
 from wizard_ui_bridge._table import _run_variable_table
 
 _BACK = ':b'
@@ -99,7 +100,8 @@ class WizardUiBridgeConsole(WizardUiBridge):
         def reader(reason: Optional[str]) -> str | int:
             return _to_index(self._prompt(question, reason, menu_lines,
                                           help_text,
-                                          erasable=start_value is not None))
+                                          erasable=start_value is not None),
+                             ('yes', 'no'))
         return ask_yes_no(reader, default, re_ask_reason, start_value)
 
     # pylint: disable-next=too-many-arguments
@@ -117,7 +119,14 @@ class WizardUiBridgeConsole(WizardUiBridge):
         number of rows, edited through a row-menu interface. Otherwise the
         fixed rows in cells are filled one editable cell at a time. A cell
         that partial_check rejects is asked again until it is accepted.
+
+        Raises:
+            ValueError: A row of cells does not hold one cell per column,
+                        or a variable number of rows breaks
+                        0 <= min_rows <= len(cells) <= max_rows.
         """
+        check_table_rows(columns, cells)
+        check_row_bounds(len(cells), min_rows, max_rows)
         if min_rows is not None and max_rows is not None:
             return _run_variable_table(self._ask_raw, self.show, columns,
                                        cells, question, re_ask_reason,
@@ -137,7 +146,7 @@ class WizardUiBridgeConsole(WizardUiBridge):
         """
         text = self._prompt(question, re_ask_reason, _menu_lines(choices),
                             help_text)
-        return text if choices is None else _to_index(text)
+        return text if choices is None else _to_index(text, choices)
 
     # pylint: disable=too-many-arguments
     @overload
@@ -179,7 +188,7 @@ class WizardUiBridgeConsole(WizardUiBridge):
         def reader(reason: Optional[str]) -> str | int:
             return _single_index(self._prompt(question, reason, lines,
                                               help_text, erasable=erasable),
-                                 nullable, erasable)
+                                 choices, nullable, erasable)
         return ask_one(reader, choices, default, re_ask_reason,
                        nullable=nullable, start_value=start_value)
 
@@ -212,7 +221,9 @@ class WizardUiBridgeConsole(WizardUiBridge):
         The help token shows the help text, or a note that there is none,
         and asks the same question again, with the same re-ask reason. A
         navigation token raises its navigation request. An erasable
-        question, one with a start value, lists the erase token too.
+        question, one with a start value, lists the erase token too. An
+        answer of only whitespace, invisible on a console, is an empty
+        answer; a sensitive answer is kept exactly as typed.
         """
         hint = _ERASE_HINT if erasable else _NAV_HINT
         while True:
@@ -220,7 +231,7 @@ class WizardUiBridgeConsole(WizardUiBridge):
             text = self._read_sensitive(question) if sensitive \
                 else self._read_answer(question)
             if text.strip() != _HELP:
-                return text
+                return text if sensitive or text.strip() else ''
             self.show(help_text or _NO_HELP)
 
     def _emit_question(self, question: str, re_ask_reason: Optional[str],
@@ -277,19 +288,24 @@ def _raise_for_navigation(text: str) -> None:
         raise WizardAbort()
 
 
-def _to_index(text: str) -> str | int:
-    """Map a numeric menu answer to a 0-based index, else keep the text."""
+def _to_index(text: str, choices: Sequence[str]) -> str | int:
+    """Map a numeric menu answer to a 0-based index, else keep the text.
+
+    Text that names one of choices exactly is kept, so a choice named
+    like a number is chosen by its name rather than read as an index.
+    """
     index = int_text(text)
-    return text if index is None else index - 1
+    return text if index is None or text.strip() in choices else index - 1
 
 
-def _single_index(text: str, nullable: bool, erasable: bool) -> str | int:
+def _single_index(text: str, choices: Sequence[str], nullable: bool,
+                  erasable: bool) -> str | int:
     """Map a single-choice answer, reading 0 as no choice when nullable.
 
     No choice is the empty answer, or the erase token when the question
     has a start value, since an empty answer then keeps the start value.
     """
-    answer = _to_index(text)
+    answer = _to_index(text, choices)
     if nullable and answer == -1:
         return ERASE_TOKEN if erasable else ''
     return answer

@@ -80,18 +80,31 @@ def text_answer(text: str, nullable: bool, default: Optional[str],
 
 def path_answer(text: Optional[str], options: PathAskOptions
                 ) -> tuple[bool, Optional[Path], Optional[str]]:
-    """Return whether a path answer is final, its value, and retry reason."""
+    """Return whether a path answer is final, its value, and retry reason.
+
+    Whitespace around the text is dropped, so text of only whitespace is
+    an empty answer, and a leading ~ stands for the home directory.
+    """
     if text is None:
         return (True, None, None)
-    if text == '' and options.default is not None:
-        return (True, options.default, None)
-    if text == '' and options.nullable:
-        return (True, None, None)
-    if text == '':
-        return (False, None, _PATH_REQUIRED)
-    path = Path(text)
+    if text.strip() == '':
+        return _empty_path(options)
+    try:
+        path = Path(text.strip()).expanduser()
+    except RuntimeError as error:
+        return (False, None, _invalid_path(error))
     reason = _path_error(path, options.kind)
     return (reason is None, path if reason is None else None, reason)
+
+
+def _empty_path(options: PathAskOptions
+                ) -> tuple[bool, Optional[Path], Optional[str]]:
+    """Return what an empty path answer gives: default, None or re-ask."""
+    if options.default is not None:
+        return (True, options.default, None)
+    if options.nullable:
+        return (True, None, None)
+    return (False, None, _PATH_REQUIRED)
 
 
 def _path_error(path: Path, kind: WizardPathKind) -> Optional[str]:
@@ -111,11 +124,21 @@ def _path_error(path: Path, kind: WizardPathKind) -> Optional[str]:
 
 
 def _path_exists(path: Path) -> tuple[bool, Optional[str]]:
-    """Return whether path exists, or an error for an unusable path."""
+    """Return whether path exists, or an error for an unusable path.
+
+    No file system accepts a NUL character in a path.
+    """
+    if '\0' in str(path):
+        return (False, 'Invalid path: it holds a NUL character.')
     try:
         return (path.exists(), None)
     except OSError as error:
-        return (False, f'Invalid path: {error}.')
+        return (False, _invalid_path(error))
+
+
+def _invalid_path(error: Exception) -> str:
+    """Return the reason a path is unusable, as one sentence."""
+    return f'Invalid path: {str(error).rstrip(".")}.'
 
 
 def _path_must_exist(kind: WizardPathKind) -> bool:
@@ -184,6 +207,29 @@ def ask_yes_no(reader: Callable[[Optional[str]], str | int], default: bool,
         if choice is not None:
             return choice
         reason = 'Please answer yes or no.'
+
+
+def check_table_rows(columns: Sequence[TableColumn],
+                     cells: Sequence[Sequence[TableCell]]) -> None:
+    """Raise ValueError unless each row of cells has a cell per column."""
+    if any(len(row) != len(columns) for row in cells):
+        raise ValueError('each row of cells needs one TableCell per '
+                         'column')
+
+
+def check_row_bounds(rows: int, min_rows: Optional[int],
+                     max_rows: Optional[int]) -> None:
+    """Raise ValueError when a variable-row table's bounds are unusable.
+
+    The rows are variable when both min_rows and max_rows are given, and
+    then 0 <= min_rows <= rows <= max_rows must hold, rows being the
+    number of starting rows.
+    """
+    if min_rows is None or max_rows is None:
+        return
+    if not 0 <= min_rows <= rows <= max_rows:
+        raise ValueError('a variable-row table needs 0 <= min_rows <= '
+                         'number of rows in cells <= max_rows')
 
 
 # pylint: disable-next=too-many-arguments,too-many-positional-arguments
@@ -513,8 +559,11 @@ def _resolve_multi(answer: str | int, choices: Sequence[str],
 def _multi_labels(answer: str | int, choices: Sequence[str],
                   default: Optional[Sequence[str]],
                   one_based: bool) -> Optional[list[str]]:
-    """Map a multi-choice answer to chosen labels, or None to re-ask."""
-    if answer == '':
+    """Map a multi-choice answer to chosen labels, or None to re-ask.
+
+    An answer naming no choice, only commas and whitespace, is empty.
+    """
+    if isinstance(answer, str) and answer.replace(',', ' ').strip() == '':
         return [] if default is None else list(default)
     if isinstance(answer, bool):
         return None
@@ -541,7 +590,13 @@ def _tokens_to_labels(text: str, choices: Sequence[str],
 
 def match_token(token: str, choices: Sequence[str],
                 one_based: bool) -> Optional[str]:
-    """Map one menu index or name to a choice, or None when no match."""
+    """Map one menu index or name to a choice, or None when no match.
+
+    A token naming a choice exactly is that choice, also when it looks
+    like an index, such as a choice named '3'.
+    """
+    if token in choices:
+        return token
     index = int_text(token)
     if index is not None:
         return _choice_at_index(index - 1 if one_based else index, choices)

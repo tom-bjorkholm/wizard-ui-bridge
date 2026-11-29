@@ -47,17 +47,15 @@ def shift_month(year: int, month: int, action: str) -> tuple[int, int]:
     This mirrors wizard_ui_bridge._calendar, the private module behind
     the Textual bridge's own calendar screen; that module is not public
     API a sibling package may import, so this one keeps its own copy.
+    A step that would leave the supported date range stays on the month
+    shown, so the view never wraps around to the other end of a year.
     """
     # pylint: disable=duplicate-code
-    if action == 'prev_year':
-        year -= 1
-    elif action == 'next_year':
-        year += 1
-    elif action == 'prev_month':
-        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
-    else:
-        year, month = (year, month + 1) if month < 12 else (year + 1, 1)
-    return (min(max(year, date.min.year), date.max.year), month)
+    steps = {'prev_year': -12, 'next_year': 12, 'prev_month': -1}
+    reached, index = divmod(year * 12 + month - 1 + steps.get(action, 1), 12)
+    if date.min.year <= reached <= date.max.year:
+        return (reached, index + 1)
+    return (year, month)
 
 
 def day_out_of_range(day: date, minimum: Optional[date],

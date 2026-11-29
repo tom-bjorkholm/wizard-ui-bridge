@@ -632,9 +632,10 @@ def test_form_deprecated() -> None:
     fields: list[AskField] = [AskTextField('A', None),
                               AskTextField('B', None)]
     bridge = _FormBridge(['a', 'b'])
-    with pytest.warns(DeprecationWarning, match='partial_validator'):
+    with pytest.warns(DeprecationWarning, match='partial_validator') as record:
         bridge.ask_form('Q', fields, partial_validator=old)
     assert calls == [0, 0, 1]
+    assert record[0].filename == __file__
 
 
 def test_form_both_raises() -> None:

@@ -12,10 +12,11 @@ test modules can share one screen driver and one canned bridge.
 # pylint: disable=protected-access
 
 import asyncio
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence, TypeVar
 
 from textual.pilot import Pilot
-from textual.widgets import Button, Input
+from textual.widget import Widget
+from textual.widgets import Button, Input, Static
 
 from wizard_ui_bridge import WizardNavigation, WizardUiBridgeTextual
 from wizard_ui_bridge.form_defs import AnswerField, AskField, \
@@ -23,6 +24,48 @@ from wizard_ui_bridge.form_defs import AnswerField, AskField, \
 from wizard_ui_bridge.textual_bridge import _FormApp
 from wizard_ui_bridge._textual_nav import _NavApp
 from wizard_ui_bridge._path import _PickerScreen
+
+
+_T = TypeVar('_T')
+
+
+def typed_then(app: _FormApp, text: str, read: Callable[[], _T]) -> _T:
+    """Type text into a form's first field and return what read finds.
+
+    The two pauses let the change, and a prefill the validator writes in
+    answer to it, be handled before the form is read.
+    """
+    async def scenario() -> _T:
+        async with app.run_test() as pilot:
+            app.query_one('#field_0', Input).value = text
+            await pilot.pause()
+            await pilot.pause()
+            return read()
+    return asyncio.run(scenario())
+
+
+# A text that Textual markup would change: a tag it hides and a closing
+# tag without an opening one, which makes markup parsing fail.
+MARKUP = 'Use [red] or [/x] here'
+
+
+def shown_text(widget: Widget) -> str:
+    """Return the text a widget draws on the screen, one line per row."""
+    lines = widget.render_lines(widget.region.reset_offset)
+    return '\n'.join(''.join(segment.text for segment in line)
+                     for line in lines)
+
+
+def select_text(select: Widget) -> str:
+    """Return the text a drop-down shows for its current choice."""
+    return str(select.query_one('SelectCurrent').query_one('#label', Static)
+               .render())
+
+
+def tooltip_text(widget: Widget) -> Optional[str]:
+    """Return the text of a widget's tooltip, or None when it has none."""
+    tip = widget.tooltip
+    return None if tip is None else str(tip)
 
 
 def drive(app: _NavApp[Any], steps: Sequence[str],

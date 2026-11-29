@@ -345,9 +345,9 @@ def int_answer(
 
 Return whether an integer answer is final, its value, and a reason.
 
-An empty answer takes the default, is None when nullable, or is
-re-asked otherwise. A non-empty answer must parse as an integer that
-lies within the inclusive bounds.
+An empty answer, or one of only whitespace, takes the default, is
+None when nullable, or is re-asked otherwise. Any other answer must
+parse as an integer that lies within the inclusive bounds.
 
 <a id="wizard_tk_bridge.wizard_cell.HelpTooltip"></a>
 
@@ -436,7 +436,9 @@ def value() -> Optional[PrefillValueType]
 Return the current answer value read from the input.
 
 An empty input gives the default, or None when there is no
-default. Text that is not a valid answer also gives None, and
+default. An input that fails its own check, such as text that is
+not a valid answer or too few chosen items, reads as not answered
+(see wizard_ui_bridge.form_helpers.unanswered_value()), and
 error() tells why.
 
 <a id="wizard_tk_bridge.wizard_cell.CellInput.error"></a>
@@ -687,6 +689,8 @@ def parse_time(text: str) -> Optional[time]
 
 Return an ISO time from text, or None when not a valid time.
 
+A time of 24:00 is the same time of day as 00:00.
+
 <a id="wizard_tk_bridge.wizard_typed.parse_datetime"></a>
 
 #### parse\_datetime
@@ -696,6 +700,8 @@ def parse_datetime(text: str) -> Optional[datetime]
 ```
 
 Return an ISO date-time from text, or None when not valid.
+
+A time of 24:00 is 00:00 of the next day.
 
 <a id="wizard_tk_bridge.wizard_typed.parse_duration"></a>
 
@@ -782,9 +788,9 @@ def typed_value(field: AskCell, text: str) -> Optional[PrefillValueType]
 
 Return the typed value of a typed field for its widget text.
 
-An empty text yields the field default. A non-empty text is parsed;
-unparsable or out-of-range text yields None, and the caller reports
-the error separately through typed_error().
+An empty text, or one of only whitespace, yields the field default.
+Other text is parsed; unparsable or out-of-range text yields None,
+and the caller reports the error separately through typed_error().
 
 <a id="wizard_tk_bridge.wizard_typed.typed_error"></a>
 
@@ -796,8 +802,9 @@ def typed_error(field: AskCell, text: str) -> Optional[str]
 
 Return the parse or range error of a typed field's widget text.
 
-Empty text is accepted when the field is nullable or has a default,
-and otherwise reports that a value is required.
+Empty text, or text of only whitespace, is accepted when the field is
+nullable or has a default, and otherwise reports that a value is
+required.
 
 <a id="wizard_tk_bridge.wizard_typed.date_of"></a>
 
@@ -822,6 +829,8 @@ Return the calendar seed date and its inclusive day bounds.
 
 A date-time field's bounds are its date parts, so the calendar offers
 the acceptable days and the field itself validates the exact value.
+The seed is the typed date, else the default, else today moved within
+the bounds, so an empty entry opens on a month with days to pick.
 
 <a id="wizard_tk_bridge.wizard_typed.combined_text"></a>
 
@@ -1064,6 +1073,8 @@ Return the year and month reached by one navigation action.
 This mirrors wizard_ui_bridge._calendar, the private module behind
 the Textual bridge's own calendar screen; that module is not public
 API a sibling package may import, so this one keeps its own copy.
+A step that would leave the supported date range stays on the month
+shown, so the view never wraps around to the other end of a year.
 
 <a id="wizard_tk_bridge.wizard_calendar.day_out_of_range"></a>
 
@@ -1106,8 +1117,9 @@ Bind the close-window key to a secondary window's close action.
 
 On macOS the Tk toolkit does not close a window when the user presses
 Cmd-W, so every secondary window binds that key here. Cmd-W is bound on
-every platform, where it is harmless without a Command key, and Ctrl-W is
-added on Windows, its customary close-window shortcut. The bound action
+macOS only: elsewhere Tk reads Command as the Mod1 modifier, which is
+Alt on X11 and may stand for NumLock on Windows. Ctrl-W is bound on
+Windows, its customary close-window shortcut. The bound action
 defaults to destroying the window but may be the window's own cancel or
 abort handler, so the key behaves exactly like the window close button.
 
@@ -1828,6 +1840,10 @@ def close() -> None
 
 Release any modal grab and remove the wizard's own widgets.
 
+A prompt still waiting is released with WizardAbort, as when the
+user closes the window. A grab that another window held when the
+wizard took its own is given back to that window.
+
 <a id="wizard_tk_bridge.wizard_window.WizardWindow.ask_text"></a>
 
 #### ask\_text
@@ -1929,7 +1945,9 @@ Ask the user to pick exactly one choice and return it.
 
 The choice start is preselected. A nullable choice is offered with
 a leading '(none)' entry that selects no choice, reported as None,
-and is preselected when start is None.
+and is preselected when start is None. A row is found by its
+answer, not its label, so a choice that is itself named '(none)'
+is told apart from that entry.
 
 <a id="wizard_tk_bridge.wizard_window.WizardWindow.ask_multi"></a>
 

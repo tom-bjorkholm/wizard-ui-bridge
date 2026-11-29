@@ -30,7 +30,7 @@ from wizard_ui_bridge.textual_bridge import _FormApp
 from wizard_ui_bridge._textual_widgets import _cell_position, \
     _field_index
 from .ui_textual_support import drive, open_picker, submit_typed, \
-    _CannedBridge, _submitted, disabled_after
+    _CannedBridge, _submitted, disabled_after, tooltip_text, typed_then
 
 
 def _sample_form() -> list[AskField]:
@@ -325,15 +325,19 @@ def test_form_live_disabled(toggle_fields: list[AskField],
 
 
 def test_form_help_tooltip() -> None:
-    """A field's help text becomes the tooltip of its widget and label."""
-    fields: list[AskField] = [AskTextField('Name', 'your full name')]
+    """A field's help text becomes the tooltip of its widget and label.
+
+    The help text is shown as it is, also where it looks like markup.
+    """
+    fields: list[AskField] = [AskTextField('Name', 'your [b]full[/b] name')]
     app = _FormApp('H', fields, [], None)
 
     async def scenario() -> tuple[object, object]:
         async with app.run_test():
-            return (app.query_one('#field_0').tooltip,
-                    app.query_one('#label_0').tooltip)
-    assert asyncio.run(scenario()) == ('your full name', 'your full name')
+            return (tooltip_text(app.query_one('#field_0')),
+                    tooltip_text(app.query_one('#label_0')))
+    assert asyncio.run(scenario()) == ('your [b]full[/b] name',
+                                       'your [b]full[/b] name')
 
 
 def test_form_nav_back() -> None:
@@ -342,6 +346,14 @@ def test_form_nav_back() -> None:
     driven = drive(_FormApp('H', fields, [], None), ['ctrl+b'])
     assert driven.return_value is None
     assert driven.nav is WizardBack
+
+
+def test_form_nav_cancel() -> None:
+    """ctrl+o on the form records a cancel-level request and exits."""
+    fields: list[AskField] = [AskTextField('Name', None)]
+    driven = drive(_FormApp('H', fields, [], None), ['ctrl+o'])
+    assert driven.return_value is None
+    assert driven.nav is WizardCancelLevel
 
 
 def test_ask_form_canned() -> None:
@@ -668,14 +680,8 @@ def test_prefill_converges() -> None:
         prefill: PrefillValues = () if second.value else ((1, 'v'),)
         return PartFormValidationResult(True, '', (), prefill)
     app = _FormApp('H', fields, [], rule)
-
-    async def scenario() -> str:
-        async with app.run_test() as pilot:
-            app.query_one('#field_0', Input).value = 'x'
-            await pilot.pause()
-            await pilot.pause()
-            return app.query_one('#field_1', Input).value
-    assert asyncio.run(scenario()) == 'v'
+    assert typed_then(app, 'x',
+                      lambda: app.query_one('#field_1', Input).value) == 'v'
     assert len(calls) <= 3
 
 

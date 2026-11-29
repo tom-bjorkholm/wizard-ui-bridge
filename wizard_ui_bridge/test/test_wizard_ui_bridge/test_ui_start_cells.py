@@ -11,15 +11,16 @@ start_args(), which falls back to the default for an older bridge.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 import pytest
 
-from wizard_ui_bridge import AskChoiceCell, AskDateCell, AskIntCell, \
-    AskMultiChoiceCell, AskPathField, AskTextCell, AskTextField, \
-    AskYesNoCell, PathAskOptions, WizardUiBridge
+from wizard_ui_bridge import AskChoiceCell, AskDateCell, AskDateTimeCell, \
+    AskDurationCell, AskFloatCell, AskIntCell, AskMultiChoiceCell, \
+    AskPathField, AskTextCell, AskTextField, AskTimeCell, AskYesNoCell, \
+    PathAskOptions, WizardUiBridge
 from wizard_ui_bridge.bridge_helpers import ask_many, ask_one, ask_yes_no, \
     check_text_args, text_answer
 from wizard_ui_bridge.form_helpers import initial_answer
@@ -33,6 +34,17 @@ _ABC = ('a', 'b', 'c')
      'start_value is out of the allowed range'),
     (lambda: AskDateCell(None, min_value=date(2026, 1, 1),
                          start_value=date(2025, 1, 1)),
+     'start_value is out of the allowed range'),
+    (lambda: AskFloatCell(None, max_value=1.0, start_value=1.5),
+     'start_value is out of the allowed range'),
+    (lambda: AskTimeCell(None, min_value=time(9), max_value=time(17),
+                         start_value=time(8)),
+     'start_value is out of the allowed range'),
+    (lambda: AskDateTimeCell(None, max_value=datetime(2026, 1, 1),
+                             start_value=datetime(2026, 1, 1, 0, 1)),
+     'start_value is out of the allowed range'),
+    (lambda: AskDurationCell(None, min_value=timedelta(hours=1),
+                             start_value=timedelta(minutes=59)),
      'start_value is out of the allowed range'),
     (lambda: AskChoiceCell(None, _ABC, start_value='x'),
      'start_value must be one of choices'),
@@ -63,6 +75,17 @@ def test_nullable_start(cell: object) -> None:
     Building each cell in the parameters above raises no ValueError.
     """
     assert cell is not None
+
+
+@pytest.mark.parametrize('cell, start', [
+    (AskFloatCell(None, min_value=1.0, max_value=2.0, start_value=2.0), 2.0),
+    (AskTimeCell(None, min_value=time(9), start_value=time(9)), time(9)),
+    (AskDurationCell(None, max_value=timedelta(0), start_value=timedelta(0)),
+     timedelta(0))])
+def test_start_on_bound(cell: AskFloatCell | AskTimeCell | AskDurationCell,
+                        start: object) -> None:
+    """A start value equal to a bound is inside the allowed range."""
+    assert cell.start_or_default == start
 
 
 def test_default_with_start() -> None:

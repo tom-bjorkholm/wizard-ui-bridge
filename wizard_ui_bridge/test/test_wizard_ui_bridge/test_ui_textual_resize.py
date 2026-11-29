@@ -9,11 +9,14 @@ bounds of the request, each disabled at its bound.
 # MIT License
 
 from typing import Optional
+import pytest
 from textual.containers import Grid, ScrollableContainer
 from textual.pilot import Pilot
 from textual.widgets import Button, Input, Static
 from wizard_ui_bridge import AnswerCells, AskCell, MatrixDimension, \
-    MatrixDimensions, PartMatrixValidationRes, AskLabelCell, AskTextCell
+    MatrixDimensions, PartMatrixValidationRes, PathAskOptions, AskLabelCell, \
+    AskPathCell, AskTextCell
+from wizard_ui_bridge._path import _PickerScreen
 from wizard_ui_bridge._textual_matrix import _MatrixApp, ADD_COLUMN, \
     ADD_ROW, REMOVE_COLUMN, REMOVE_ROW
 from .textual_matrix_support import RESIZABLE, SHEET, Recorder, \
@@ -207,21 +210,23 @@ def test_focus_label_row() -> None:
     assert run_matrix(matrix_request(cells, dims), script)[1]
 
 
-def test_focus_bound() -> None:
+@pytest.mark.parametrize('grow, shrink', [(ADD_ROW, REMOVE_ROW),
+                                          (ADD_COLUMN, REMOVE_COLUMN)])
+def test_focus_bound(grow: str, shrink: str) -> None:
     """A delete button keeps the focus until it is disabled at its bound.
 
-    The focus then passes to another enabled widget.
+    The focus then passes to the first enabled input, as when the matrix
+    is first shown, and not to the next button.
     """
     async def script(app: _MatrixApp,
                      pilot: Pilot[AnswerCells]) -> list[object]:
-        """Delete a row twice, reading the focus after each."""
-        await _click(app, pilot, ADD_ROW, REMOVE_ROW)
+        """Delete twice, reading the focus after each."""
+        await _click(app, pilot, grow, shrink)
         kept = focused_id(app)
-        await _click(app, pilot, REMOVE_ROW)
-        return [kept, app.query_one(f'#{REMOVE_ROW}').disabled,
-                _enabled_focus(app)]
+        await _click(app, pilot, shrink)
+        return [kept, app.query_one(f'#{shrink}').disabled, focused_id(app)]
     assert run_matrix(matrix_request(SHEET, RESIZABLE), script)[1] == \
-        [REMOVE_ROW, True, True]
+        [shrink, True, 'cell_1_1']
 
 
 def test_scroll_added() -> None:
@@ -236,3 +241,111 @@ def test_scroll_added() -> None:
         await pilot.pause()
         return app.query_one('#matrix_scroll', ScrollableContainer).scroll_x
     assert run_matrix(matrix_request(wide, dims), script)[1] > 0
+
+
+@pytest.mark.parametrize('button_id, shape', [
+    (ADD_ROW, [3, 3, 3, 3]), (REMOVE_ROW, [3, 3]),
+    (ADD_COLUMN, [4, 4, 4]), (REMOVE_COLUMN, [2, 2, 2])])
+def test_press_past_bound(button_id: str, shape: list[int]) -> None:
+    """A press arriving after its bound was reached changes nothing.
+
+    Two presses in the same moment, one step from the bound, are both
+    delivered before the button is disabled; the second is ignored.
+    """
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> None:
+        """Press the button twice without a pause between."""
+        button = app.query_one(f'#{button_id}', Button)
+        button.press()
+        button.press()
+        await pilot.pause()
+    dims = MatrixDimensions(MatrixDimension(2, 2), MatrixDimension(4, 4),
+                            MatrixDimension(3, 3))
+    app = run_matrix(matrix_request(SHEET, dims), script)[0]
+    assert _shape(app) == shape
+
+
+@pytest.mark.parametrize('cell_id, button_id', [
+    ('cell_2_1', REMOVE_ROW), ('cell_1_2', REMOVE_COLUMN)])
+def test_change_of_deleted(cell_id: str, button_id: str) -> None:
+    """A change of a cell deleted before the change is handled is ignored.
+
+    The validator is not asked about a cell outside the matrix.
+    """
+    validator = Recorder(PartMatrixValidationRes(True, ''))
+
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> None:
+        """Change the last cell and delete its line in the same moment."""
+        app.query_one(f'#{cell_id}', Input).value = '5'
+        app.query_one(f'#{button_id}', Button).press()
+        await pilot.pause()
+    run_matrix(matrix_request(SHEET, RESIZABLE, validator), script)
+    assert validator.calls == [None, None]
+
+
+def test_browse_of_deleted() -> None:
+    """The browse button of a row deleted in the same moment opens nothing."""
+    cells: list[list[AskCell]] = [[AskPathCell(None, PathAskOptions())]]
+    dims = MatrixDimensions(MatrixDimension(1, 1), MatrixDimension(2, 1),
+                            MatrixDimension(2, 1))
+
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> bool:
+        """Delete the last row and press its browse button."""
+        browse = app.query_one('#browse_1_0', Button)
+        app.query_one(f'#{REMOVE_ROW}', Button).press()
+        browse.press()
+        await pilot.pause()
+        return isinstance(app.screen, _PickerScreen)
+    assert run_matrix(matrix_request(cells, dims), script)[1] is False
+
+
+def test_zero_columns() -> None:
+    """Columns may be deleted down to none and appended again in order."""
+    cells: list[list[AskCell]] = [[AskTextCell(None)]]
+    dims = MatrixDimensions(MatrixDimension(2, 0), MatrixDimension(2, 2),
+                            MatrixDimension(2, 2))
+
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> list[object]:
+        """Delete both columns, then append two again."""
+        await _click(app, pilot, REMOVE_COLUMN, REMOVE_COLUMN)
+        found: list[object] = [_shape(app)]
+        await _click(app, pilot, ADD_COLUMN, ADD_COLUMN)
+        ids = [child.id for child in app.query_one('#matrix_grid', Grid)
+               .children]
+        return found + [_shape(app), ids]
+    found = run_matrix(matrix_request(cells, dims), script)[1]
+    assert found == [[0, 0], [2, 2],
+                     ['cell_0_0', 'cell_0_1', 'cell_1_0', 'cell_1_1']]
+
+
+def test_scroll_added_row() -> None:
+    """An appended row below the visible area is scrolled into view."""
+    cells: list[list[AskCell]] = [[AskTextCell(None)]]
+    dims = MatrixDimensions(MatrixDimension(1, 1), MatrixDimension(40, 1),
+                            MatrixDimension(30, 1))
+
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> float:
+        """Add a row and read the downward scroll."""
+        await _click(app, pilot, ADD_ROW)
+        await pilot.pause()
+        return app.query_one('#matrix_scroll', ScrollableContainer).scroll_y
+    assert run_matrix(matrix_request(cells, dims), script)[1] > 0
+
+
+def test_error_after_resize() -> None:
+    """A cell keeps its own error when the matrix is resized.
+
+    A cell of a deleted line no longer counts as edited, so its error
+    goes with it.
+    """
+    async def script(app: _MatrixApp, pilot: Pilot[AnswerCells]) -> list[str]:
+        """Make cells invalid, then add and delete columns."""
+        await type_in(app, pilot, (1, 1), 'x')
+        await _click(app, pilot, ADD_COLUMN)
+        found = [status(app)]
+        await type_in(app, pilot, (1, 1), '7')
+        await type_in(app, pilot, (1, 3), 'y')
+        await _click(app, pilot, REMOVE_COLUMN)
+        return found + [status(app)]
+    found = run_matrix(matrix_request(SHEET, RESIZABLE), script)[1]
+    assert found == ['Alice / Mon: Please enter an integer.', '']

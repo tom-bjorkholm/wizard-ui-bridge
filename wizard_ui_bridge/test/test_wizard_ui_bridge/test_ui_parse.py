@@ -10,20 +10,23 @@ validation the typed field dataclasses perform when they are built.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Callable, Optional
 
 import pytest
 
 from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
     AskTimeField, AskDateTimeField, AskDurationField, AnswerFloatField, \
-    AnswerDateField, AnswerDateTimeField, AskCell, AskFloatCell, \
+    AnswerDateField, AnswerTimeField, AnswerDateTimeField, \
+    AnswerDurationField, AskCell, AskFloatCell, \
     AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell
 from wizard_ui_bridge._parse import parse_float, parse_date, \
     parse_time, parse_datetime, parse_duration, format_duration, \
     format_new_value, ordered_range_error, resolve_new, value_from_text, \
     error_from_text, fake_field, new_answer, ask_typed, field_hint, \
     FLOAT_HINT, DATE_HINT
+
+_PLUS_TWO = timezone(timedelta(hours=2))
 
 
 @pytest.mark.parametrize('text, expected', [
@@ -69,7 +72,8 @@ def test_parse_datetime(text: str, expected: Optional[datetime]) -> None:
     ('1.5', timedelta(seconds=1, milliseconds=500)),
     ('-5', None), ('1:2', None), ('x', None), ('', None),
     ('1e20', None),
-    ('999999999999999 d 00:00:00', None)])
+    ('999999999999999 d 00:00:00', None),
+    ('9' * 5000 + ' d 00:00:00', None), ('9' * 5000 + ':00:00', None)])
 def test_parse_duration(text: str, expected: Optional[timedelta]) -> None:
     """parse_duration reads clock text and bare seconds, else None."""
     assert parse_duration(text) == expected
@@ -85,10 +89,21 @@ def test_format_duration(value: timedelta, expected: str) -> None:
     assert format_duration(value) == expected
 
 
-def test_duration_round_trip() -> None:
-    """A formatted duration parses back to the same value."""
-    value = timedelta(days=3, hours=1, minutes=2, seconds=3)
-    assert parse_duration(format_duration(value)) == value
+@pytest.mark.parametrize('cell, value', [
+    (AskFloatCell(None), 1e20), (AskFloatCell(None), -0.1),
+    (AskDateCell(None), date(1, 1, 1)),
+    (AskDateCell(None), date(9999, 12, 31)),
+    (AskTimeCell(None), time(23, 59, 59, 999999)),
+    (AskTimeCell(None), time(9, tzinfo=timezone.utc)),
+    (AskDateTimeCell(None), datetime(2024, 1, 2, 9, 0, 0, 5)),
+    (AskDateTimeCell(None), datetime(2024, 1, 2, 9, tzinfo=_PLUS_TWO)),
+    (AskDurationCell(None), timedelta(days=3, hours=1, minutes=2, seconds=3)),
+    (AskDurationCell(None), timedelta(microseconds=1)),
+    (AskDurationCell(None), timedelta(days=1, microseconds=500000)),
+    (AskDurationCell(None), timedelta.max)])
+def test_round_trip(cell: AskCell, value: object) -> None:
+    """A typed value formatted as text reads back as the same value."""
+    assert resolve_new(cell, format_new_value(value)) == (value, None)
 
 
 @pytest.mark.parametrize('value, expected', [
@@ -101,8 +116,11 @@ def test_format_new_value(value: object, expected: str) -> None:
 
 @pytest.mark.parametrize('low, high, expected', [
     (0.0, 10.0, 'between 0.0 and 10.0'), (None, 5.0, 'at most 5.0'),
-    (1.0, None, 'at least 1.0')])
-def test_ordered_range_error(low: Optional[float], high: Optional[float],
+    (1.0, None, 'at least 1.0'),
+    (date(2024, 1, 1), date(2024, 2, 1), 'between 2024-01-01 and 2024-02-01'),
+    (None, time(17), 'at most 17:00:00'),
+    (timedelta(minutes=1), None, 'at least 0 d 00:01:00')])
+def test_ordered_range_error(low: Optional[object], high: Optional[object],
                              expected: str) -> None:
     """ordered_range_error names the present bounds."""
     assert expected in ordered_range_error(low, high)
@@ -167,23 +185,24 @@ def test_fake_field_nullable() -> None:
     assert faked.help_text == f'Enter {FLOAT_HINT}.'
 
 
-def test_new_answer_types() -> None:
-    """new_answer wraps a value in the answer matching the field."""
-    field = AskFloatField('R', None)
-    assert new_answer(field, 3.5) == AnswerFloatField(field, 3.5)
+@pytest.mark.parametrize('field, value, answer_class', [
+    (AskFloatField('R', None), 3.5, AnswerFloatField),
+    (AskDateField('D', None), date(2024, 1, 2), AnswerDateField),
+    (AskTimeField('T', None), time(9, 30), AnswerTimeField),
+    (AskDateTimeField('W', None), datetime(2024, 1, 2, 9, 0),
+     AnswerDateTimeField),
+    (AskDurationField('L', None), timedelta(minutes=5),
+     AnswerDurationField)])
+def test_new_answer_types(field: AskField, value: object,
+                          answer_class: type) -> None:
+    """new_answer wraps a value in the answer matching each field type."""
+    assert new_answer(field, value) == answer_class(field, value)
 
 
 def test_new_answer_none() -> None:
     """new_answer accepts None for an empty nullable typed field."""
     field = AskDateField('D', None, nullable=True)
     assert new_answer(field, None) == AnswerDateField(field, None)
-
-
-def test_new_answer_datetime() -> None:
-    """new_answer keeps a datetime value for a date-time field."""
-    field = AskDateTimeField('W', None)
-    moment = datetime(2024, 1, 2, 9, 0)
-    assert new_answer(field, moment) == AnswerDateTimeField(field, moment)
 
 
 def test_field_hint() -> None:
@@ -279,7 +298,99 @@ def test_typed_cells(cell: AskCell, text: str, value: object) -> None:
 def test_typed_cell_empty() -> None:
     """An empty cell gives its default, or None and an error if required."""
     assert value_from_text(AskFloatCell(None, default=2.5), '') == 2.5
+    assert error_from_text(AskFloatCell(None, default=2.5), '') is None
     assert value_from_text(AskFloatCell(None), '') is None
     required = error_from_text(AskFloatCell(None), '')
     assert required == f'Please enter {FLOAT_HINT}.'
     assert error_from_text(AskFloatCell(None, nullable=True), '') is None
+
+
+@pytest.mark.parametrize('cell_class, value, inside, outside', [
+    (AskFloatCell, 1.0, '1', '1.1'),
+    (AskDateCell, date(2024, 1, 2), '2024-01-02', '2024-01-03'),
+    (AskTimeCell, time(9), '09:00', '09:00:01'),
+    (AskDateTimeCell, datetime(2024, 1, 2, 9), '2024-01-02 09:00',
+     '2024-01-02 08:59'),
+    (AskDurationCell, timedelta(0), '0', '00:00:00.5')])
+def test_single_value_range(cell_class: type, value: object, inside: str,
+                            outside: str) -> None:
+    """A cell whose minimum equals its maximum accepts only that value."""
+    cell = cell_class(None, min_value=value, max_value=value)
+    assert resolve_new(cell, inside) == (value, None)
+    assert resolve_new(cell, outside) == (
+        None, ordered_range_error(value, value))
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('24:00', time(0)), ('24:00:00', time(0)), (' 24:00:00.000 ', time(0)),
+    ('24:00+01:00', time(0, tzinfo=timezone(timedelta(hours=1)))),
+    ('12:24:00', time(12, 24)), ('24:00:30', None), ('24:01', None),
+    ('12:00+24:00', None)])
+def test_parse_day_end(text: str, expected: Optional[time]) -> None:
+    """24:00 is the time of day 00:00, on every Python version.
+
+    Only a whole 24:00 is read so; minutes or a time zone offset of 24:00
+    stay as they are.
+    """
+    assert parse_time(text) == expected
+
+
+@pytest.mark.parametrize('text, expected', [
+    ('2024-01-02 24:00', datetime(2024, 1, 3)),
+    ('2024-12-31T24:00:00', datetime(2025, 1, 1)),
+    ('2024-02-28 24:00+02:00', datetime(2024, 2, 29, tzinfo=_PLUS_TWO)),
+    ('9999-12-31 24:00', None), ('2024-01-02 24:30', None)])
+def test_datetime_day_end(text: str, expected: Optional[datetime]) -> None:
+    """A date-time at 24:00 is 00:00 of the next day."""
+    assert parse_datetime(text) == expected
+
+
+@pytest.mark.parametrize('cell, text, error', [
+    (AskTimeCell(None, max_value=time(17)), '12:00+01:00', 'without'),
+    (AskTimeCell(None, min_value=time(9, tzinfo=timezone.utc)), '12:00',
+     'with'),
+    (AskDateTimeCell(None, min_value=datetime(2024, 1, 1)),
+     '2024-06-01 00:00Z', 'without')])
+def test_time_zone_input(cell: AskCell, text: str, error: str) -> None:
+    """Text unlike the bounds in its time zone is asked for again.
+
+    It cannot be compared with the bounds, so the user is told to enter
+    a value with, or without, a time zone like the bounds.
+    """
+    assert resolve_new(cell, text) == (
+        None, f'Please enter {field_hint(cell)} {error} a time zone.')
+
+
+def test_time_zone_free() -> None:
+    """Without bounds a time with or without a time zone is accepted."""
+    aware = time(12, tzinfo=timezone(timedelta(hours=1)))
+    assert resolve_new(AskTimeCell(None), '12:00+01:00') == (aware, None)
+    assert resolve_new(AskTimeCell(None), '12:00') == (time(12), None)
+
+
+def test_ask_typed_zone() -> None:
+    """ask_typed re-asks a time unlike its bounds until one is alike."""
+    field = AskTimeField('T', None, max_value=time(17))
+    reader = _reader(['12:00Z', '12:00'])
+    assert ask_typed(reader, 'T', field, parse_time, 'a time') == time(12)
+
+
+@pytest.mark.parametrize('text', ['', '   ', '\t'])
+def test_blank_text(text: str) -> None:
+    """Text of only whitespace is empty: the default, else required."""
+    assert value_from_text(AskFloatCell(None, default=2.5), text) == 2.5
+    assert error_from_text(AskFloatCell(None, default=2.5), text) is None
+    assert error_from_text(AskDateCell(None), text) == \
+        f'Please enter {DATE_HINT}.'
+
+
+@pytest.mark.parametrize('text', ['inf', '-inf', 'nan', 'NaN', '1e999'])
+def test_typed_not_finite(text: str) -> None:
+    """A float typed as inf or nan, or too large, is not a number."""
+    assert resolve_new(AskFloatCell(None), text) == \
+        (None, f'Please enter {FLOAT_HINT}.')
+
+
+def test_fake_field_width() -> None:
+    """A faked field keeps the width hint of the typed field."""
+    assert fake_field(AskFloatField('R', None, width=9)).width == 9

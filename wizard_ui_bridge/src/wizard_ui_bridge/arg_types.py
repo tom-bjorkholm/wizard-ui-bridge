@@ -136,10 +136,26 @@ def check_nullable(nullable: bool, has_default: bool) -> None:
         raise ValueError('nullable is not allowed together with a default')
 
 
+def check_choices(choices: Sequence[str]) -> None:
+    """Raise an error unless choices is a sequence of distinct strings.
+
+    A lone string is itself a sequence of strings, so passed where a
+    sequence of choices belongs it would offer its characters instead.
+
+    Raises:
+        TypeError: choices is a str.
+        ValueError: A choice is repeated, so it could not be told apart.
+    """
+    if isinstance(choices, str):
+        raise TypeError('choices must be a sequence of strings, not a str')
+    if len(set(choices)) != len(choices):
+        raise ValueError('choices must not repeat a choice')
+
+
 def check_choice_args(choices: Sequence[str], default: Optional[str],
                       nullable: bool,
                       start_value: Optional[str] = None) -> None:
-    """Raise ValueError when single-choice arguments contradict each other.
+    """Raise an error when single-choice arguments contradict each other.
 
     Args:
         choices: The choices offered.
@@ -147,9 +163,15 @@ def check_choice_args(choices: Sequence[str], default: Optional[str],
         nullable: Whether no choice is allowed, reported as None.
         start_value: The choice the question starts with, or None.
     Raises:
-        ValueError: default or start_value is not one of choices, or
-                    default is given together with nullable.
+        TypeError: choices is a str, see check_choices().
+        ValueError: choices repeats a choice, choices is empty while no
+                    choice is not allowed, default or start_value is not
+                    one of choices, or default is given together with
+                    nullable.
     """
+    check_choices(choices)
+    if not choices and not nullable:
+        raise ValueError('a choice that is not nullable needs choices')
     check_nullable(nullable, default is not None)
     for name, value in (('default', default), ('start_value', start_value)):
         if value is not None and value not in choices:
@@ -176,10 +198,13 @@ def check_multi_args(choices: Sequence[str], default: Optional[Sequence[str]],
         max_select: The largest acceptable number of choices, or None.
         start_value: The choices the question starts with, or None.
     Raises:
-        ValueError: The bounds cannot be satisfied, or default or
-                    start_value names a value that is not a choice, names
-                    a choice twice or names more than max_select choices.
+        TypeError: choices is a str, see check_choices().
+        ValueError: choices repeats a choice, the bounds cannot be
+                    satisfied, or default or start_value names a value
+                    that is not a choice, names a choice twice or names
+                    more than max_select choices.
     """
+    check_choices(choices)
     upper = len(choices) if max_select is None else max_select
     if not 0 <= min_select <= upper <= len(choices):
         raise ValueError('need 0 <= min_select <= max_select <= '
@@ -276,8 +301,10 @@ class TableCell:
                   and with choices given an empty editable cell is not yet
                   a valid final value.
     Raises:
-        ValueError: choices is given and value is neither None nor one
-                    of choices.
+        TypeError: choices is a str, see check_choices().
+        ValueError: choices is given and repeats a choice, is empty while
+                    the cell is not nullable, or value is neither None nor
+                    one of choices.
     """
 
     value: Optional[str] = None
@@ -285,7 +312,11 @@ class TableCell:
     nullable: bool = False
 
     def __post_init__(self) -> None:
-        """Check that a given value is one of the choices."""
-        if (self.choices is not None and self.value is not None
-                and self.value not in self.choices):
+        """Check that the choices can be told apart and hold the value."""
+        if self.choices is None:
+            return
+        check_choices(self.choices)
+        if not self.choices and not self.nullable:
+            raise ValueError('a cell that is not nullable needs choices')
+        if self.value is not None and self.value not in self.choices:
             raise ValueError('value must be one of choices')

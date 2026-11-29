@@ -19,6 +19,7 @@ wizard_ui_bridge.matrix_helpers.message_name() instead.
 
 from datetime import date, datetime, time
 from typing import Iterator, Optional, Sequence
+from rich.text import Text
 from textual.widgets import Static
 from wizard_ui_bridge._parse import parse_date, parse_datetime
 from wizard_ui_bridge.form_defs import AskField
@@ -32,10 +33,18 @@ _INPUT_KINDS = ('field', 'cell', 'browse', 'pick')
 
 
 def _header_widgets(messages: list[str], question: str) -> Iterator[Static]:
-    """Yield one static line per message and one for the question."""
+    """Yield one static line per message and one for the question.
+
+    The texts are shown as they are, not as Textual markup.
+    """
     for line in messages:
-        yield Static(line)
-    yield Static(question)
+        yield Static(line, markup=False)
+    yield Static(question, markup=False)
+
+
+def plain_tooltip(text: Optional[str]) -> Optional[Text]:
+    """Return a help text as a tooltip shown as it is, not as markup."""
+    return None if text is None else Text(text)
 
 
 def _default_index(choices: Sequence[str],
@@ -100,7 +109,9 @@ def _calendar_setup(field: AskCell, text: str
 
     A date-time field's or cell's bounds are its date parts, so the
     calendar offers the acceptable days and the input validates the exact
-    date-time.
+    date-time. The seed is the typed date, else the default, else today
+    moved within the bounds, so an empty input opens on a month with days
+    to pick.
     """
     if isinstance(field, AskDateCell):
         parsed = parse_date(text)
@@ -110,8 +121,19 @@ def _calendar_setup(field: AskCell, text: str
         parsed = _date_of(parse_datetime(text))
         minimum = _date_of(field.min_value)
         maximum = _date_of(field.max_value)
-    seed = parsed or _date_of(field.default) or date.today()
+    seed = parsed or _date_of(field.default) \
+        or _clamped(date.today(), minimum, maximum)
     return (seed, minimum, maximum)
+
+
+def _clamped(day: date, minimum: Optional[date],
+             maximum: Optional[date]) -> date:
+    """Return day, moved to the nearer bound when it lies outside them."""
+    if minimum is not None and day < minimum:
+        return minimum
+    if maximum is not None and day > maximum:
+        return maximum
+    return day
 
 
 def _combined_text(field: AskCell, picked: date, current: str) -> str:

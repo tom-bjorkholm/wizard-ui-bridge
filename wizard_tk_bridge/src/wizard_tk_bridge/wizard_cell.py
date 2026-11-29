@@ -37,6 +37,7 @@ from wizard_ui_bridge import AskCell, PrefillValueType, AskTextCell, \
 from wizard_ui_bridge.bridge_helpers import INT_ERROR as _INT_ERROR, \
     int_text, multi_count_message, out_of_range, path_answer, range_error, \
     text_answer
+from wizard_ui_bridge.form_helpers import unanswered_value
 from wizard_ui_bridge.matrix_helpers import compact_width
 from wizard_tk_bridge.auto_scroll import auto_hide, bind_wheel
 from wizard_tk_bridge.gui_style import choice_combo, style_input
@@ -62,11 +63,11 @@ def int_answer(text: str, nullable: bool, min_value: Optional[int],
                ) -> tuple[bool, Optional[int], Optional[str]]:
     """Return whether an integer answer is final, its value, and a reason.
 
-    An empty answer takes the default, is None when nullable, or is
-    re-asked otherwise. A non-empty answer must parse as an integer that
-    lies within the inclusive bounds.
+    An empty answer, or one of only whitespace, takes the default, is
+    None when nullable, or is re-asked otherwise. Any other answer must
+    parse as an integer that lies within the inclusive bounds.
     """
-    if text == '':
+    if text.strip() == '':
         if default is not None:
             return (True, default, None)
         return (True, None, None) if nullable else (False, None, _INT_ERROR)
@@ -168,9 +169,13 @@ class CellInput:
         """Return the current answer value read from the input.
 
         An empty input gives the default, or None when there is no
-        default. Text that is not a valid answer also gives None, and
+        default. An input that fails its own check, such as text that is
+        not a valid answer or too few chosen items, reads as not answered
+        (see wizard_ui_bridge.form_helpers.unanswered_value()), and
         error() tells why.
         """
+        if self.error() is not None:
+            return unanswered_value(self.cell)
         if self.typed is not None:
             return typed_value(self.cell, self.typed.text())
         return _basic_value(self)
@@ -395,7 +400,7 @@ def _entry_widget(cell_input: CellInput) -> tk.Entry:
 def _int_value(cell_input: CellInput, cell: AskIntCell) -> Optional[int]:
     """Return the integer value of an input, or its default when empty."""
     text = _entry_widget(cell_input).get()
-    return cell.default if text == '' else int_text(text)
+    return cell.default if text.strip() == '' else int_text(text)
 
 
 def _path_value(cell_input: CellInput, cell: AskPathCell) -> Optional[Path]:

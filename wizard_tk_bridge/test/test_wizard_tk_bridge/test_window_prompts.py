@@ -211,6 +211,22 @@ def test_null_choice_start() -> None:
         assert window.ask_choice('Pick?', ['a', 'b'], 'b', None, True) == 'b'
 
 
+@pytest.mark.parametrize('start, expected', [('(none)', '(none)'),
+                                             (None, None)])
+def test_choice_named_none(start: Optional[str],
+                           expected: Optional[str]) -> None:
+    """Test a choice named '(none)' is told apart from no choice.
+
+    A nullable choice lists its own '(none)' entry first, and a start of
+    the real choice of that name preselects that choice, not the entry.
+    """
+    with prompt_window() as (root, window):
+        PromptDriver(root, window,
+                     [lambda: click_button(content_of(window), 'OK')])
+        answer = window.ask_choice('Pick?', ['(none)', 'a'], start, None, True)
+        assert answer == expected
+
+
 @pytest.mark.parametrize('row, expected', [(0, None), (2, 'b')])
 def test_null_choice(row: int, expected: Optional[str]) -> None:
     """Test a nullable choice lists '(none)' first, which gives None."""
@@ -356,6 +372,45 @@ def test_close_grab_error(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(win, 'grab_release', _boom)
         window.close()
         assert not win.winfo_exists()
+
+
+def test_close_while_waiting() -> None:
+    """Test closing the window while a prompt waits aborts that prompt.
+
+    It ends the wait as the user closing the window does, instead of
+    leaving the prompt waiting for an answer that can never come.
+    """
+    with prompt_window() as (root, window):
+        PromptDriver(root, window, [window.close])
+        with pytest.raises(WizardAbort):
+            window.ask_text('Name?', None, False, None)
+
+
+@pytest.mark.parametrize('outcome', ['kept', 'gone', 'refused'])
+def test_close_returns_grab(monkeypatch: pytest.MonkeyPatch,
+                            outcome: str) -> None:
+    """Test closing gives the grab back to the window that held it.
+
+    A modal wizard over a host dialog takes the grab from that dialog,
+    which is modal again once the wizard closes. A holder destroyed in
+    the meantime, or one that refuses the grab, is left alone.
+    """
+    with gui_root() as root:
+        host = tk.Toplevel(root)
+        given: list[int] = []
+
+        def _grab_set() -> None:
+            """Record the grab, or refuse it as Tk may."""
+            if outcome == 'refused':
+                raise tk.TclError('grab failed')
+            given.append(1)
+        monkeypatch.setattr(host, 'grab_set', _grab_set)
+        monkeypatch.setattr(tk.Misc, 'grab_current', lambda _self: host)
+        window = WizardWindow(tk.Frame(root))
+        if outcome == 'gone':
+            host.destroy()
+        window.close()
+        assert given == ([1] if outcome == 'kept' else [])
 
 
 def test_grab_after_close() -> None:
