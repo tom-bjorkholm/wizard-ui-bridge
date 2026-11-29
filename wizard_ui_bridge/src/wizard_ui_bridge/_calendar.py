@@ -1,14 +1,15 @@
 #! /usr/local/bin/python3
-"""A modal month calendar for the Textual date and date-time fields.
+"""A modal month calendar for the Textual date and date-time inputs.
 
-A date field, and the date part of a date-time field, are shown in the
-Textual form as a text input paired with a Pick button. Pressing that
-button, or typing the '?' token into the input, opens this modal
-calendar. The user steps between months and years, moves between the
-days of the shown month with the arrow keys, and clicks a day to return
-it; Escape or the Cancel button returns nothing so the input is left
-unchanged. Days outside a field's inclusive bounds are shown disabled,
-so the calendar only offers acceptable dates.
+A date field or cell, and the date part of a date-time field or cell,
+are shown in the Textual form and matrix form as a text input paired
+with a Pick button. Pressing that button, or typing the '?' token into
+the input, opens this modal calendar. The user steps between months and
+years, moves between the days of the shown month with the arrow keys,
+and clicks a day to return it; Escape or the Cancel button returns
+nothing so the input is left unchanged. Days outside a field's or
+cell's inclusive bounds are shown disabled, so the calendar only offers
+acceptable dates.
 """
 
 # Copyright (c) 2026 Tom Björkholm

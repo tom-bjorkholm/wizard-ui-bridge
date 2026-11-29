@@ -535,9 +535,9 @@ class AnswerChoiceCell:
                 attributes of the cell.
         value: The chosen value, one of the choices, or None. A final
                answer is None only when the choice is nullable and left
-               empty, or when the choice is disabled by a partial validator
-               because it is irrelevant given the current state of the form.
-               Otherwise None only tells a partial validator that a choice
+               empty, or when the choice is disabled by a validator because
+               it is irrelevant given the current state of the form.
+               Otherwise None only tells a validator that a choice
                with no default has not been answered yet: a bridge makes
                sure such a choice is answered before the form is submitted
                for final validation.
@@ -652,7 +652,7 @@ type AnswerCell = Union[AnswerTextCell, AnswerIntCell, AnswerPathCell,
 
 type PrefillValueType = Union[str, int, Path, bool, Sequence[str], float, date,
                               time, datetime, timedelta]
-"""The type of a value a partial validator may prefill into a field or cell.
+"""The type of a value a validator may prefill into a field or cell.
 
 The value must match the answer type of the target field or cell: a str
 for a text or choice, an int for an integer, a Path for a path, a bool

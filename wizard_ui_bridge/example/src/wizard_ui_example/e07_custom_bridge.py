@@ -41,20 +41,32 @@ permanent base implementation this bridge simply inherits:
 
 So the moment the mandatory methods work, this bridge can already run any of
 the earlier wizards unchanged, path questions, whole forms and tables
-included.
+included. This example proves it by importing the export-settings wizard
+from ``e02_question_kinds`` and running that unchanged code through the new
+bridge. A bridge works with *any* wizard; a wizard runs on *any* bridge.
+
+A table question with both min_rows and max_rows asks for a *variable*
+number of rows, which the user can only supply if the bridge lets them add
+and remove rows. That is correctness, not polish -- a wizard that expects
+the user to extend a table (a translation table, say) cannot receive those
+rows otherwise. The inherited ``ask_table`` covers it, since a matrix form
+may grow and shrink by whole rows, so this bridge needs no table code of its
+own. WizardUiBridgeTextual and the WizardUiBridgeTk of the companion
+package wizard-tk-bridge rely on it too: their whole-screen
+``ask_matrix_form`` makes the inherited ``ask_table`` a whole-screen table.
+WizardUiBridgeConsole overrides ``ask_table`` with a table editor of its
+own, which is a user experience rung, not a correctness requirement.
 
 Help on request
 ---------------
 Every ask method takes a keyword-only ``help_text``. The wizard, or the base
-``ask_form`` for a form field, passes the help text of the question there,
-and a bridge decides how to offer it. A text bridge like this one offers it
-on request: the answer ``:?`` prints the help text and asks the same question
-again. A graphical bridge would rather show it as a tooltip. A bridge written
-before ``help_text`` existed still works, but the base class then leaves the
-help text out and issues a DeprecationWarning, so do accept the parameter. This
-example proves it by importing the export-settings wizard from
-``e02_question_kinds`` and running that unchanged code through the new
-bridge. A bridge works with *any* wizard; a wizard runs on *any* bridge.
+``ask_form`` and ``ask_matrix_form`` for a form field or matrix cell, passes
+the help text of the question there, and a bridge decides how to offer it.
+A text bridge like this one offers it on request: the answer ``:?`` prints
+the help text and asks the same question again. A graphical bridge would
+rather show it as a tooltip. A bridge written before ``help_text`` existed
+still works, but the base class then leaves the help text out and issues a
+DeprecationWarning, so do accept the parameter.
 
 Start values
 ------------
@@ -70,18 +82,6 @@ value, so each method below only shows it and passes it on. A bridge written
 before ``start_value`` existed still works, but the base class then passes
 the start value as the default and issues a DeprecationWarning, and the user
 cannot empty such an answer.
-
-A table question with both min_rows and max_rows asks for a *variable*
-number of rows, which the user can only supply if the bridge lets them add
-and remove rows. That is correctness, not polish -- a wizard that expects
-the user to extend a table (a translation table, say) cannot receive those
-rows otherwise. The inherited ``ask_table`` covers it, since a matrix form
-may grow and shrink by whole rows, so this bridge needs no table code of its
-own. WizardUiBridgeTextual and the WizardUiBridgeTk of the companion
-package wizard-tk-bridge rely on it too: their whole-screen
-``ask_matrix_form`` makes the inherited ``ask_table`` a whole-screen table.
-WizardUiBridgeConsole overrides ``ask_table`` with a table editor of its
-own, which is a user experience rung, not a correctness requirement.
 
 User experience second: the "override to improve" move
 ------------------------------------------------------

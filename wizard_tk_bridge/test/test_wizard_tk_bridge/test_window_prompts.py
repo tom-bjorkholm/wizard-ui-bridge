@@ -196,7 +196,7 @@ def test_choice_selected(default: Optional[str], row: int,
 
 
 def test_choice_keeps_default() -> None:
-    """Test confirming without touching the list returns the default."""
+    """Test confirming without touching the list returns the start."""
     with prompt_window() as (root, window):
         PromptDriver(root, window,
                      [lambda: click_button(content_of(window), 'OK')])
@@ -278,7 +278,7 @@ def test_multi_count_re_ask(min_select: int, max_select: Optional[int],
 
 
 def test_multi_preselects() -> None:
-    """Test a default selection is offered and returned untouched."""
+    """Test a start selection is offered and returned untouched."""
     with prompt_window() as (root, window):
         PromptDriver(root, window,
                      [lambda: click_button(content_of(window), 'OK')])
@@ -299,7 +299,7 @@ def test_yes_no_pressed(pressed: str, expected: bool) -> None:
 @pytest.mark.parametrize('default, marked, plain', [
     (True, 'Yes', 'No'), (False, 'No', 'Yes')])
 def test_yes_no_default(default: bool, marked: str, plain: str) -> None:
-    """Test the default answer's button is the marked default one."""
+    """Test the start answer's button is the marked default one."""
     with prompt_window() as (root, window):
         PromptDriver(root, window,
                      [lambda: click_button(content_of(window), marked)])

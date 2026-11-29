@@ -34,7 +34,7 @@ and remove them (``:- N`` on the console, a remove-row button in a graphical
 bridge), within a minimum and maximum row count.
 
 Early feedback vs final verification
------------------------------------
+------------------------------------
 The variable table passes a PartialCheck. It gives early feedback while
 the table is edited: a graphical or Textual bridge shows the message as
 the user types. A bridge is recommended to block confirming the table

@@ -4,8 +4,8 @@
 The tests that use the scripted _MatrixBridge check the examples' own
 logic. The console tests run the examples on the console bridge, which
 uses the base implementation of ask_matrix_form() and asks one cell at a
-time. The Tk bridge implements ask_matrix_form(), and the tests of the
-wizard_tk_bridge examples run e08 through it.
+time. The Textual and Tk bridges implement ask_matrix_form(), and the
+tests of the wizard_tk_bridge examples run e08 through the Tk bridge.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -30,31 +30,39 @@ _JAN = date(2027, 1, 1)
 _JUN = date(2027, 6, 30)
 
 
-def _default_answers(request: MatrixRequest) -> AnswerCells:
-    """Return the answers a bridge gives when every default is accepted.
+def _kept_answers(request: MatrixRequest) -> AnswerCells:
+    """Return the answers a bridge gives when the user changes nothing.
 
     The answers have the default shape of the request, with each input
-    cell answered by its default and each label cell by None.
+    cell answered by its start value, else its default, and each label
+    cell by None.
     """
     cells = request.ask_cells
     assert isinstance(cells, list)
     shape = request.dimensions.default
-    return [[_default_answer(cell) for cell in row[:shape.columns]]
+    return [[_kept_answer(cell) for cell in row[:shape.columns]]
             for row in cells[:shape.rows]]
 
 
-def _default_answer(cell: AskCell) -> Optional[AnswerCell]:
-    """Return the answer to one example cell that accepts its default."""
+def _kept_answer(cell: AskCell) -> Optional[AnswerCell]:
+    """Return the answer to one example cell the user leaves unchanged."""
     if isinstance(cell, AskTextCell):
-        return AnswerTextCell(cell, cell.default)
+        return AnswerTextCell(cell, _kept(cell.start_value, cell.default))
     if isinstance(cell, AskIntCell):
-        return AnswerIntCell(cell, cell.default)
+        return AnswerIntCell(cell, _kept(cell.start_value, cell.default))
     if isinstance(cell, AskDateCell):
-        return AnswerDateCell(cell, cell.default)
+        return AnswerDateCell(cell, _kept(cell.start_value, cell.default))
     if isinstance(cell, AskPathCell):
-        return AnswerPathCell(cell, cell.path_options.default)
+        options = cell.path_options
+        return AnswerPathCell(cell, _kept(options.start_value,
+                                          options.default))
     assert isinstance(cell, AskLabelCell)
     return None
+
+
+def _kept[T](start_value: Optional[T], default: Optional[T]) -> Optional[T]:
+    """Return the start value of a cell, else its default."""
+    return default if start_value is None else start_value
 
 
 # pylint: disable-next=abstract-method
@@ -132,7 +140,7 @@ def test_e08_summary() -> None:
 
 def test_e08_ask_once() -> None:
     """The timesheet is asked once, without a re-ask reason."""
-    answers = _default_answers(e08_matrix_form.build_request())
+    answers = _kept_answers(e08_matrix_form.build_request())
     bridge = _MatrixBridge([answers])
     out_file = StringIO()
     assert e08_matrix_form.ask_timesheet(bridge, out_file) == answers
@@ -181,7 +189,7 @@ def test_e08_console_cancel() -> None:
 
 def _answers_for(contractors: Sequence[Contractor]) -> AnswerCells:
     """Return the e09 matrix answers a user gives to describe contractors."""
-    return _default_answers(e09_resizable_matrix.build_request(contractors))
+    return _kept_answers(e09_resizable_matrix.build_request(contractors))
 
 
 def _paths(tmp_path: Path,
@@ -209,7 +217,7 @@ def test_e09_request_shape() -> None:
     assert request.cell_namer is e09_resizable_matrix.contractor_cell_name
     assert request.console_question.use_cell_namer
     assert e09_resizable_matrix.read_contractors(
-        _default_answers(request)) == [Contractor('', None, None, (None,))]
+        _kept_answers(request)) == [Contractor('', None, None, (None,))]
     assert e09_resizable_matrix.build_parser().parse_args([]).ui == 'auto'
 
 
@@ -228,14 +236,18 @@ def test_e09_contract_cells() -> None:
 
 
 def test_e09_reask_shape(tmp_path: Path) -> None:
-    """A re-ask starts in the user's shape with the user's values."""
-    contracts = _paths(tmp_path, ['ok', None])
+    """A re-ask starts in the user's shape with the user's values.
+
+    The values are start values, not defaults, so a nullable contract
+    cell the user filled in may still be cleared.
+    """
+    contracts = _paths(tmp_path, ['ok', 'ok'])
     contractors = [Contractor('Alice', _JAN, _JUN, contracts),
                    Contractor('Bob', None, _JAN, (None, None))]
     request = e09_resizable_matrix.build_request(contractors)
     assert request.dimensions.default == MatrixDimension(3, 5)
     assert e09_resizable_matrix.read_contractors(
-        _default_answers(request)) == contractors
+        _kept_answers(request)) == contractors
 
 
 @pytest.mark.parametrize('start, end, valid', [
@@ -305,8 +317,8 @@ def test_e09_ask_reask(tmp_path: Path) -> None:
                               'before the end date.']
     second = bridge.requests[1]
     assert second.dimensions.default == MatrixDimension(2, 5)
-    assert e09_resizable_matrix.read_contractors(
-        _default_answers(second)) == bad
+    assert e09_resizable_matrix.read_contractors(_kept_answers(second)) \
+        == bad
     assert out_file.getvalue() == ''
 
 

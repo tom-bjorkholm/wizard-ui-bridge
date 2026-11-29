@@ -143,14 +143,16 @@ class PartMatrixValidationRes(NamedTuple):
                         other cells' inputs, as a tuple of
                         (cell_position, value) pairs. Each value must match
                         the answer type of the cell in that position. A bridge
-                        applies each request during live editing as if the
-                        user had typed the value; setting a value equal to
-                        the one already there is a no-op, so a validator
-                        that emits a stable value does not loop. The validator
-                        owns idempotency: it should emit a prefill only when
-                        it means to fill or overwrite the target. A prefill
-                        aimed at the cell that just changed is ignored, so
-                        writing back never fights the user's current edit.
+                        applies each request when the matrix is first shown
+                        and during live editing as if the user had typed
+                        the value; setting a value equal to the one already
+                        there is a no-op, so a validator that emits a stable
+                        value does not loop. The validator owns idempotency:
+                        it should emit a prefill only when it means to fill
+                        or overwrite the target. A prefill aimed at the cell
+                        that just changed is ignored, so writing back never
+                        fights the user's current edit; when the matrix is
+                        first shown no cell has changed, so none is ignored.
                         A prefill aimed at a disabled cell is still applied,
                         so the value shows in the greyed cell and takes effect
                         if the cell is later enabled. A cell position outside

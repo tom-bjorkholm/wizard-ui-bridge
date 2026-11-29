@@ -79,8 +79,8 @@ first. `UiBridgeType.CONSOLE` and `UiBridgeType.TEXTUAL` force one bridge.
 its options appear here:
 
 - `default` — an empty answer returns the default instead of an empty string.
-- `nullable` — an empty answer with no default returns `None`, so "left blank"
-  is distinguishable from a real value.
+- `nullable` — an empty answer returns `None`, so "left blank" is
+  distinguishable from a real value. No default may be combined with it.
 - `sensitive` — the bridge must not echo the text (a password field, or
   `getpass` on a real console). No default may be combined with it.
 
@@ -347,9 +347,10 @@ def schedule_validator(answers, changed):
 
 The prefilled value is only a starting point the user may edit. A prefill aimed
 at the row that just changed is ignored, so writing back never fights the user's
-own edit (when the form is first shown no row has changed), and emitting a stable value (the same computed end) does not loop. The
-value must match the target field's answer type: a `date` for a date field, a
-`datetime` for a date-time field, a `float` for a float field, and so on.
+own edit (when the form is first shown no row has changed), and emitting a
+stable value (the same computed end) does not loop. The value must match the
+target field's answer type: a `date` for a date field, a `datetime` for a
+date-time field, a `float` for a float field, and so on.
 
 ### Working with older bridges: `ask_form_w_fake()`
 
@@ -539,15 +540,14 @@ for row in answers[1:]:                 # row 0 is the header
 
 ### Which bridges show a matrix
 
-A graphical bridge shows the whole grid at once; run `run_e08_matrix_form.py`
-from the
+The Textual bridge shows the whole grid at once in a real terminal, and so does
+the Tk bridge; run `run_e08_matrix_form.py` from the
 [Tk examples](https://github.com/tom-bjorkholm/wizard-ui-bridge/blob/master/wizard_tk_bridge/example/src/wizard_tk_example/README.md)
-to see it. The console bridge cannot show a grid, so it uses the base
-implementation of `ask_matrix_form()`, which asks one input cell at a time,
-named by its labels as in `Alice / Mon`. The `console_question` of the request
-chooses the order (row by row or column by column), which labels name a cell,
-and whether the help text of each cell is shown. The Textual bridge uses the
-same base implementation until it gets a grid of its own.
+to see it in a graphical interface. The console bridge cannot show a grid, so
+it uses the base implementation of `ask_matrix_form()`, which asks one input
+cell at a time, named by its labels as in `Alice / Mon`. The `console_question`
+of the request chooses the order (row by row or column by column), which labels
+name a cell, and whether the help text of each cell is shown.
 
 ```sh
 python -m wizard_ui_example.e08_matrix_form
@@ -562,16 +562,18 @@ start date, end date and one to three contract files.
 
 **A matrix the user resizes.** When the minimum and maximum of `dimensions`
 differ, the user may append or delete the *last* row or column within those
-bounds; a graphical bridge offers buttons for that. The normal way to describe
-the cells is a grid of the *maximum* size: the matrix first shows the part
-within the default shape, and an appended row or column shows the cells already
-given at its position. That is how a re-asked matrix keeps the user's values as
-defaults in every row. (A smaller grid repeats its last row and last cell, and
-`ask_cells` may also be a function from `CellPosition` to `AskCell`.)
+bounds; the Textual and Tk bridges offer buttons for that. The normal way to
+describe the cells is a grid of the *maximum* size: the matrix first shows the
+part within the default shape, and an appended row or column shows the cells
+already given at its position. That is how a re-asked matrix keeps the user's
+values as start values in every row: a start value only fills the input, so the
+user may still clear a nullable cell, which a default would not allow. (A
+smaller grid repeats its last row and last cell, and `ask_cells` may also be a
+function from `CellPosition` to `AskCell`.)
 
 **Validation in two layers.** As the validators of `e04` and `e05` do, the
-matrix's `partial_validator` gives live feedback while the matrix is edited and blocks submitting it while a start
-date is not before its end date. It gets the current answers and the
+matrix's `partial_validator` gives live feedback while the matrix is edited and
+blocks submitting it while a start date is not before its end date. It gets the current answers and the
 `CellPosition` that changed, or `None` when nothing has changed yet or the
 shape changed. Its `PartMatrixValidationRes` can also disable irrelevant cells
 and prefill others, as in `e06`. The wizard must not trust a bridge to enforce
@@ -596,7 +598,8 @@ def contractor_cell_name(answers, position):
 so the message reads `Alice, start date: ...`. With
 `MatrixConsoleQuestion(..., use_cell_namer=True)` a console also uses the name
 in the question of each cell, so `e09` asks `Alice, start date` on the
-console. Run `run_e09_resizable_matrix.py` from the Tk examples to see the grid.
+console. Run `e09` in a real terminal, or `run_e09_resizable_matrix.py` from
+the Tk examples, to see the grid.
 
 **Resizing on a console.** A console cannot show resize buttons, so it offers
 menus instead. After the first contractor row it would ask whether to append or

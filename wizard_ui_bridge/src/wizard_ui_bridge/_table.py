@@ -1,9 +1,10 @@
 #! /usr/local/bin/python3
-"""Variable-row table editing shared by the wizard UI bridges.
+"""Variable-row table editing of the console bridge.
 
 This module holds the console row-menu editor used when the console
 bridge is asked for a variable-row table. The descriptor for rows added
-at run time is bridge_helpers.new_row_template(), shared by all bridges.
+at run time is bridge_helpers.new_row_template(), shared with the base
+WizardUiBridge.ask_table().
 
 The console editor shows the whole table as a numbered overview each
 round and then asks one action prompt last, so the actions and any

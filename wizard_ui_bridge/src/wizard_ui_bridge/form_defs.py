@@ -312,7 +312,7 @@ type AnswerFields = Sequence[AnswerField]
 
 
 type PrefillValues = tuple[tuple[int, PrefillValueType], ...]
-"""Prefill requests returned by a partial form validator.
+"""Prefill requests returned by a live form validator.
 
 Each pair is (row_index, value): a request to place value into the input
 of the row at row_index, as if the user had typed it. See

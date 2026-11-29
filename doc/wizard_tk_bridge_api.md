@@ -1,20 +1,12 @@
 # Table of Contents
 
+* [wizard\_tk\_bridge](#wizard_tk_bridge)
 * [wizard\_tk\_bridge.tk\_version](#wizard_tk_bridge.tk_version)
   * [bad\_tk\_version\_for\_os](#wizard_tk_bridge.tk_version.bad_tk_version_for_os)
   * [warn\_if\_bad\_tk\_version](#wizard_tk_bridge.tk_version.warn_if_bad_tk_version)
 * [wizard\_tk\_bridge.auto\_scroll](#wizard_tk_bridge.auto_scroll)
   * [auto\_hide](#wizard_tk_bridge.auto_scroll.auto_hide)
   * [bind\_wheel](#wizard_tk_bridge.auto_scroll.bind_wheel)
-* [wizard\_tk\_bridge.\_no\_text\_io](#wizard_tk_bridge._no_text_io)
-  * [NoTextIO](#wizard_tk_bridge._no_text_io.NoTextIO)
-    * [write](#wizard_tk_bridge._no_text_io.NoTextIO.write)
-    * [writelines](#wizard_tk_bridge._no_text_io.NoTextIO.writelines)
-    * [flush](#wizard_tk_bridge._no_text_io.NoTextIO.flush)
-    * [close](#wizard_tk_bridge._no_text_io.NoTextIO.close)
-    * [seek](#wizard_tk_bridge._no_text_io.NoTextIO.seek)
-    * [tell](#wizard_tk_bridge._no_text_io.NoTextIO.tell)
-    * [truncate](#wizard_tk_bridge._no_text_io.NoTextIO.truncate)
 * [wizard\_tk\_bridge.old\_tk\_pytest](#wizard_tk_bridge.old_tk_pytest)
   * [register\_old\_tk](#wizard_tk_bridge.old_tk_pytest.register_old_tk)
   * [skip\_on\_old\_tk](#wizard_tk_bridge.old_tk_pytest.skip_on_old_tk)
@@ -141,6 +133,18 @@
     * [ask\_choice](#wizard_tk_bridge.wizard_window.WizardWindow.ask_choice)
     * [ask\_multi](#wizard_tk_bridge.wizard_window.WizardWindow.ask_multi)
 
+<a id="wizard_tk_bridge"></a>
+
+# wizard\_tk\_bridge
+
+Public API for the wizard user interface Tk bridge.
+
+WizardUiBridgeTk is a WizardUiBridge that asks every question through
+real Tkinter widgets, in a window of its own or embedded in an area an
+application already built. See wizard_tk_bridge.tk_bridge for the three
+ways an application can show the wizard, and wizard_tk_bridge.tk_version
+for the check of a Tk too old for the operating system.
+
 <a id="wizard_tk_bridge.tk_version"></a>
 
 # wizard\_tk\_bridge.tk\_version
@@ -214,13 +218,14 @@ passes pop_up=False so the warning cannot block its tests.
 
 Scroll commands and wheel and touchpad support for an area.
 
-A table that fits its area needs no scrollbar, and a scrollbar that is
-always shown wastes space and hints at hidden content that is not there.
-:func:`auto_hide` returns the scroll command for a scrolling widget: the
-command hides the scrollbar while the whole range is visible and shows it
-again once the widget grows past its area. It works for any widget that
-reports its position through an ``xscrollcommand`` or ``yscrollcommand``,
-so a wizard table's canvas and any other scrolling widget can share it.
+A form or matrix that fits its area needs no scrollbar, and a scrollbar
+that is always shown wastes space and hints at hidden content that is not
+there. :func:`auto_hide` returns the scroll command for a scrolling
+widget: the command hides the scrollbar while the whole range is visible
+and shows it again once the widget grows past its area. It works for any
+widget that reports its position through an ``xscrollcommand`` or
+``yscrollcommand``, so the canvas of a wizard form or matrix form and any
+other scrolling widget can share it.
 
 Tk binds the mouse wheel and, from Tk 9 on, the touchpad on each of its
 scrolling widgets, but binds neither on a canvas. A scrolling area built
@@ -264,119 +269,6 @@ window serves every area in it.
 
 A touchpad is bound separately from a wheel, as Tk 9 reports the two
 as different events, and only Tk 9 knows the touchpad one at all.
-
-<a id="wizard_tk_bridge._no_text_io"></a>
-
-# wizard\_tk\_bridge.\_no\_text\_io
-
-NoTextIO can be used as a TextIO object that does nothing.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO"></a>
-
-## NoTextIO Objects
-
-```python
-class NoTextIO(io.StringIO)
-```
-
-NoTextIO can be used as a TextIO object that does nothing.
-
-When a function expects a TextIO object for output, you can pass in
-a NoTextIO object and no output will be produced.
-The difference compared to using StringIO to suppress output is that
-the NoTextIO does not store any data, so no matter how much is
-written to it, you do not risk running out of memory.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.write"></a>
-
-#### write
-
-```python
-@override
-def write(s: str) -> int
-```
-
-Write a string to the NoTextIO object.
-
-This method does nothing and returns length of the string.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.writelines"></a>
-
-#### writelines
-
-```python
-@override
-def writelines(lines: Iterable[str]) -> None
-```
-
-Write a list of strings to the NoTextIO object.
-
-This method does nothing and returns None.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.flush"></a>
-
-#### flush
-
-```python
-@override
-def flush() -> None
-```
-
-Flush the NoTextIO object.
-
-This method does nothing and returns None.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.close"></a>
-
-#### close
-
-```python
-@override
-def close() -> None
-```
-
-Close the NoTextIO object.
-
-This method does nothing and returns None.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.seek"></a>
-
-#### seek
-
-```python
-@override
-def seek(offset: int, whence: int = io.SEEK_SET) -> int
-```
-
-Seek to a position in the NoTextIO object.
-
-This method does nothing and returns 0.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.tell"></a>
-
-#### tell
-
-```python
-@override
-def tell() -> int
-```
-
-Get the current position in the NoTextIO object.
-
-This method does nothing and returns 0.
-
-<a id="wizard_tk_bridge._no_text_io.NoTextIO.truncate"></a>
-
-#### truncate
-
-```python
-@override
-def truncate(size: Optional[int] = None) -> int
-```
-
-Truncate the NoTextIO object.
-
-This method does nothing and returns 0.
 
 <a id="wizard_tk_bridge.old_tk_pytest"></a>
 
@@ -547,11 +439,11 @@ def value() -> Optional[PrefillValueType]
 
 Return the current answer value read from the input.
 
-An empty input gives the default, or None when there is no
-default. An input that fails its own check, such as text that is
-not a valid answer or too few chosen items, reads as not answered
-(see wizard_ui_bridge.form_helpers.unanswered_value()), and
-error() tells why.
+An empty input gives the default, None when nullable, or an empty
+string for text. An input that fails its own check, such as text
+that is not a valid answer or too few chosen items, reads as not
+answered (see wizard_ui_bridge.form_helpers.unanswered_value()),
+and error() tells why.
 
 <a id="wizard_tk_bridge.wizard_cell.CellInput.error"></a>
 
@@ -1142,13 +1034,13 @@ Enable or disable both the entry and the Pick button.
 
 A modal month calendar for the Tkinter date and date-time fields.
 
-A date field, and the date part of a date-time field, are shown in the
-Tkinter form as a text entry paired with a Pick button. Pressing that
-button, or typing the ``?`` token into the entry, opens this calendar.
-The user steps between months and years and clicks a day to return it;
-Cancel or closing the window returns nothing so the entry keeps its
-value. Days outside a field's inclusive bounds are shown disabled, so the
-calendar only offers acceptable dates.
+A date field, and the date part of a date-time field, are shown in a
+Tkinter form or matrix form as a text entry paired with a Pick button.
+Pressing that button, or typing the ``?`` token into the entry, opens
+this calendar. The user steps between months and years and clicks a day
+to return it; Cancel or closing the window returns nothing so the entry
+keeps its value. Days outside a field's inclusive bounds are shown
+disabled, so the calendar only offers acceptable dates.
 
 The calendar is event driven: a day or Cancel button calls the picked
 callback and destroys the window. No nested wait loop is entered, so the
@@ -1635,7 +1527,7 @@ typed or picked path is left to
 console and Textual bridges apply, so a graphical answer is accepted or
 rejected the same way. :class:`PathRow` bundles the entry and the Browse
 button, and is reused both by the standalone path question and by a path
-field inside a form.
+field or cell inside a form or matrix form.
 
 <a id="wizard_tk_bridge.wizard_path.pick_path"></a>
 

@@ -9,6 +9,7 @@ import tkinter as tk
 from contextlib import contextmanager
 from typing import Callable, Iterator, Optional, Sequence, TypeVar
 import pytest
+from wizard_tk_bridge.close_binding import _close_events
 from wizard_tk_bridge.wizard_window import WizardWindow
 
 SCREEN_CLEAR_TIME = 0.5
@@ -206,8 +207,20 @@ class PromptDriver:
         abort_prompt(self._window)
 
 
+def close_event() -> str:
+    """Return the close-window key event of this platform.
+
+    Skips the calling test on a platform with no close key, such as
+    Linux, since there is nothing to press there.
+    """
+    events = _close_events()
+    if not events:
+        pytest.skip('no close-window key on this platform')
+    return events[0]
+
+
 def press_close(win: tk.Toplevel) -> None:
-    """Send a Cmd-W key press to a window so its close binding fires.
+    """Send the close-window key press to a window so its binding fires.
 
     The window is realized with ``update`` first, and the event is
     delivered synchronously with ``when='now'`` so the bound handler runs
@@ -217,7 +230,7 @@ def press_close(win: tk.Toplevel) -> None:
     the binding through :class:`CloseSpy` instead.
     """
     win.update()
-    win.event_generate('<Command-w>', when='now')
+    win.event_generate(close_event(), when='now')
 
 
 # pylint: disable-next=too-few-public-methods

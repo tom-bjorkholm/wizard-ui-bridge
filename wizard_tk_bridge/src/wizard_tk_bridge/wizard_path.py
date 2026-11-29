@@ -9,7 +9,7 @@ typed or picked path is left to
 console and Textual bridges apply, so a graphical answer is accepted or
 rejected the same way. :class:`PathRow` bundles the entry and the Browse
 button, and is reused both by the standalone path question and by a path
-field inside a form.
+field or cell inside a form or matrix form.
 """
 
 # Copyright (c) 2026 Tom Björkholm

@@ -3,10 +3,10 @@
 
 The directory tree, the editable path input and the logic that fills
 the input from a tree selection are shared between the standalone path
-question and the directory picker opened from a form path field. This
-module holds that shared machinery: the path helpers, the _PathPick
-mixin that any host screen uses, and the _PickerScreen modal that a form
-opens for one path field.
+question and the directory picker opened from a form path field or a
+matrix path cell. This module holds that shared machinery: the path
+helpers, the _PathPick mixin that any host screen uses, and the
+_PickerScreen modal that a form or matrix opens for one path input.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -125,12 +125,12 @@ class _PathPick(MessagePump):
 
 
 class _PickerScreen(_PathPick, ModalScreen[Optional[str]]):
-    """Modal directory picker that fills a form path field.
+    """Modal directory picker that fills a form or matrix path input.
 
     It shows a directory tree and an editable path input, like the
     standalone path question. Selecting in the tree fills the input;
-    Submit or Return returns the text to the form, while Cancel or
-    Escape returns nothing so the field keeps its current value.
+    Submit or Return returns the text to the form or matrix, while Cancel
+    or Escape returns nothing so the input keeps its current value.
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -172,5 +172,5 @@ class _PickerScreen(_PathPick, ModalScreen[Optional[str]]):
         self.dismiss(None)
 
     def _confirm(self, value: str) -> None:
-        """Return the confirmed path text to the form."""
+        """Return the confirmed path text to the form or matrix."""
         self.dismiss(value)

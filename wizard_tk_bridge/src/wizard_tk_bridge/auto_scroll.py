@@ -1,13 +1,14 @@
 #! /usr/local/bin/python3
 """Scroll commands and wheel and touchpad support for an area.
 
-A table that fits its area needs no scrollbar, and a scrollbar that is
-always shown wastes space and hints at hidden content that is not there.
-:func:`auto_hide` returns the scroll command for a scrolling widget: the
-command hides the scrollbar while the whole range is visible and shows it
-again once the widget grows past its area. It works for any widget that
-reports its position through an ``xscrollcommand`` or ``yscrollcommand``,
-so a wizard table's canvas and any other scrolling widget can share it.
+A form or matrix that fits its area needs no scrollbar, and a scrollbar
+that is always shown wastes space and hints at hidden content that is not
+there. :func:`auto_hide` returns the scroll command for a scrolling
+widget: the command hides the scrollbar while the whole range is visible
+and shows it again once the widget grows past its area. It works for any
+widget that reports its position through an ``xscrollcommand`` or
+``yscrollcommand``, so the canvas of a wizard form or matrix form and any
+other scrolling widget can share it.
 
 Tk binds the mouse wheel and, from Tk 9 on, the touchpad on each of its
 scrolling widgets, but binds neither on a canvas. A scrolling area built

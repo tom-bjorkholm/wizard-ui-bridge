@@ -143,7 +143,7 @@ def test_text_args_bad(default: str, sensitive: bool, nullable: bool) -> None:
 
 
 def test_text_args_good() -> None:
-    """Nullable or sensitive without a default is accepted."""
+    """A default alone, or nullable and sensitive without one, is accepted."""
     check_text_args(None, True, True)
     check_text_args('x', False)
 

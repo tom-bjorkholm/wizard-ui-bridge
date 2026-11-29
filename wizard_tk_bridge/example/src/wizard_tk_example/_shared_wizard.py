@@ -24,7 +24,7 @@ TOPPINGS = ('Mushroom', 'Pepperoni', 'Olive')
 
 @dataclass
 class _PizzaDraft:
-    """Keep pizza answers so revisited questions have useful defaults."""
+    """Keep pizza answers so revisited questions start with them."""
 
     name: Optional[str] = None
     topping: Optional[str] = None
@@ -32,21 +32,21 @@ class _PizzaDraft:
 
 
 def _ask_name(bridge: WizardUiBridge, draft: _PizzaDraft) -> None:
-    """Ask the customer's name, keeping an earlier answer as default."""
+    """Ask the customer's name, starting with an earlier answer."""
     draft.name = bridge.ask_text('Your name?', nullable=True,
-                                 default=draft.name)
+                                 start_value=draft.name)
 
 
 def _ask_topping(bridge: WizardUiBridge, draft: _PizzaDraft) -> None:
-    """Ask for a topping, keeping an earlier answer as default."""
+    """Ask for a topping, starting with an earlier answer."""
     draft.topping = bridge.ask_choice('Favorite topping?', choices=TOPPINGS,
-                                      default=draft.topping)
+                                      start_value=draft.topping)
 
 
 def _ask_cheese(bridge: WizardUiBridge, draft: _PizzaDraft) -> None:
-    """Ask whether to add cheese, keeping an earlier answer as default."""
-    draft.extra_cheese = bridge.ask_yes_no('Extra cheese?',
-                                           default=draft.extra_cheese)
+    """Ask whether to add cheese, starting with an earlier answer."""
+    draft.extra_cheese = bridge.ask_yes_no('Extra cheese?', default=False,
+                                           start_value=draft.extra_cheese)
 
 
 def _previous(position: int) -> int:
@@ -58,9 +58,11 @@ def ask_pizza_order(bridge: WizardUiBridge) -> Optional[str]:
     """Ask a name, a topping and whether to add cheese; return a summary.
 
     Back moves to the previous question and the draft supplies earlier
-    answers as defaults. At the first question Back stays there. Out one
-    level has no meaning at this top level, so it re-asks the current
-    question with a note; Abort returns None.
+    answers as start values. A start value, unlike a default, may be
+    combined with nullable, so the user can still clear the name. At the
+    first question Back stays there. Out one level has no meaning at this
+    top level, so it re-asks the current question with a note; Abort
+    returns None.
     """
     draft = _PizzaDraft()
     steps: tuple[Callable[[WizardUiBridge, _PizzaDraft], None], ...] = (

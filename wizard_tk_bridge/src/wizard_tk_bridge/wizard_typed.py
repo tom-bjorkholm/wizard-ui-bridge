@@ -29,7 +29,7 @@ from wizard_ui_bridge.form_defs import value_out_of_range
 from wizard_ui_bridge.matrix_cell_defs import has_time_zone
 
 # The module constants and the parsing, formatting, range-check and
-# answer-wrapping functions below intentionally mirror parts of
+# calendar functions below intentionally mirror parts of
 # wizard_ui_bridge._parse and wizard_ui_bridge._textual_widgets, the
 # private modules the console and Textual bridges share for the same
 # typed fields. Those modules are not public API a sibling package may

@@ -201,7 +201,7 @@ class CellInput:
         """Fill the path input with the picked path, if any.
 
         Setting the input value raises Input.Changed, so the answer and
-        the partial validator update as if the user had typed the path.
+        the validator update as if the user had typed the path.
         """
         if result is not None:
             assert isinstance(self.main, Input)

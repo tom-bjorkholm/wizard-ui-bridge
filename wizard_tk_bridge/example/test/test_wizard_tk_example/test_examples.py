@@ -14,6 +14,8 @@ from wizard_tk_example import e01_cli_wizard, e02_new_window, \
     e03_embedded_area
 from wizard_tk_example._shared_wizard import ask_pizza_order
 from wizard_ui_bridge import WizardAbort, WizardBack, WizardUiBridge
+from wizard_ui_bridge.arg_types import check_choice_args
+from wizard_ui_bridge.bridge_helpers import check_text_args
 from wizard_tk_bridge import WizardUiBridgeTk
 
 _WATCHDOG_MS = 5000
@@ -21,12 +23,16 @@ _WATCHDOG_MS = 5000
 
 # pylint: disable-next=abstract-method
 class _FakeBridge(WizardUiBridge):
-    """A minimal bridge answering from a fixed script, for logic-only tests."""
+    """A minimal bridge answering from a fixed script, for logic-only tests.
+
+    It checks its arguments like a real bridge, so a wizard passing
+    arguments a real bridge rejects fails here as well.
+    """
 
     def __init__(self, answers: Sequence[object]) -> None:
         """Store the answers to return in order, one per ask call."""
         self._answers = list(answers)
-        self.defaults: list[object] = []
+        self.starts: list[object] = []
 
     def _next(self) -> object:
         """Return the next scripted answer, or abort when none are left."""
@@ -43,7 +49,8 @@ class _FakeBridge(WizardUiBridge):
                  sensitive: bool = False, start_value: Optional[str] = None,
                  help_text: Optional[str] = None) -> Optional[str]:
         """Return the next scripted text answer."""
-        self.defaults.append(default)
+        check_text_args(default, sensitive, nullable, start_value)
+        self.starts.append(start_value)
         answer = self._next()
         assert answer is None or isinstance(answer, str)
         return answer
@@ -72,7 +79,8 @@ class _FakeBridge(WizardUiBridge):
                    start_value: Optional[str] = None,
                    help_text: Optional[str] = None) -> Optional[str]:
         """Return the next scripted choice answer."""
-        self.defaults.append(default)
+        check_choice_args(choices, default, nullable, start_value)
+        self.starts.append(start_value)
         answer = self._next()
         assert answer is None or isinstance(answer, str)
         return answer
@@ -82,7 +90,7 @@ class _FakeBridge(WizardUiBridge):
                    start_value: Optional[bool] = None,
                    help_text: Optional[str] = None) -> bool:
         """Return the next scripted yes/no answer."""
-        self.defaults.append(default)
+        self.starts.append(start_value)
         answer = self._next()
         assert isinstance(answer, bool)
         return answer
@@ -110,12 +118,18 @@ def test_pizza_order_cancel() -> None:
     assert ask_pizza_order(bridge) is None
 
 
-def test_pizza_back_defaults() -> None:
-    """Test Back revisits a question and keeps its later answer default."""
-    bridge = _FakeBridge(['Alice', 'Pepperoni', WizardBack(), 'Olive', True])
+def test_pizza_back_starts() -> None:
+    """Test Back revisits a question, starting with its earlier answer.
+
+    Going back to the nullable name question after a name was given
+    starts it with that name, which a default would not allow.
+    """
+    bridge = _FakeBridge(['Alice', WizardBack(), 'Bob', 'Pepperoni',
+                          WizardBack(), 'Olive', True])
     assert ask_pizza_order(bridge) == \
-        'Alice orders a Olive pizza with extra cheese.'
-    assert bridge.defaults == [None, None, False, 'Pepperoni', False]
+        'Bob orders a Olive pizza with extra cheese.'
+    assert bridge.starts == [None, None, 'Alice', None, False, 'Pepperoni',
+                             False]
 
 
 @contextmanager

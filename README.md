@@ -81,7 +81,7 @@ git submodule update --remote --merge
 ## Supported Python versions
 
 - Package runtime baseline: Python 3.12 or newer
-- Maintainer validation target: Python 3.12, 3.13, and 3.14
+- Maintainer validation target: Python 3.12, 3.13, 3.14 and 3.15
 - Main day-to-day development: usually the newest supported Python version
 
 ## Development workflow
@@ -125,9 +125,16 @@ the deselected count in the test summary below is. Run them by hand with
 `./run_focus_sensitive_tests.py`, and do not use the computer while they
 run.
 
+Some `wizard-tk-bridge` tests depend on the Tk version that comes with
+the Python in use. Tests marked `hangs_on_old_tk` are skipped when the
+Tk is too old for the operating system (Tk older than 9.0.5 on macOS 27
+and later), and a few touchpad scrolling tests need Tk 9. Such skipped
+tests are the skipped count in the test summary below, when there is
+one.
+
 ## Test summary
 
-- Test result: 2066 passed, 9 deselected in 63s (0:01:03)
+- Test result: 2066 passed, 9 deselected in 64s (0:01:04)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

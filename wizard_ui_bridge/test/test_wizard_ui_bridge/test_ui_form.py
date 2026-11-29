@@ -441,7 +441,7 @@ def test_prefill_own_row() -> None:
 
 
 def test_prefill_bad_type() -> None:
-    """A wrong-type prefill raises out of the console form."""
+    """A wrong-type prefill raises out of the base ask_form."""
     fields: list[AskField] = [AskTextField('A', None),
                               AskYesNoField('B', None, False)]
 
@@ -487,7 +487,7 @@ def test_prefill_choice_ok() -> None:
 
 
 def test_prefill_choice_bad() -> None:
-    """A choice prefill not among the choices keeps the own start."""
+    """A choice prefill not among the choices keeps its own start."""
     fields: list[AskField] = [
         AskTextField('A', None),
         AskChoiceField('B', None, choices=('r', 'g', 'b'), default='r')]

@@ -1,13 +1,13 @@
 #! /usr/local/bin/python3
 """A modal month calendar for the Tkinter date and date-time fields.
 
-A date field, and the date part of a date-time field, are shown in the
-Tkinter form as a text entry paired with a Pick button. Pressing that
-button, or typing the ``?`` token into the entry, opens this calendar.
-The user steps between months and years and clicks a day to return it;
-Cancel or closing the window returns nothing so the entry keeps its
-value. Days outside a field's inclusive bounds are shown disabled, so the
-calendar only offers acceptable dates.
+A date field, and the date part of a date-time field, are shown in a
+Tkinter form or matrix form as a text entry paired with a Pick button.
+Pressing that button, or typing the ``?`` token into the entry, opens
+this calendar. The user steps between months and years and clicks a day
+to return it; Cancel or closing the window returns nothing so the entry
+keeps its value. Days outside a field's inclusive bounds are shown
+disabled, so the calendar only offers acceptable dates.
 
 The calendar is event driven: a day or Cancel button calls the picked
 callback and destroys the window. No nested wait loop is entered, so the

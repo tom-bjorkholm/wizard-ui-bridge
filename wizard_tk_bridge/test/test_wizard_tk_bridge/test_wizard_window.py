@@ -137,7 +137,7 @@ def test_text_default() -> None:
 
 
 def test_binds_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test the wizard window binds Cmd-W to its cancel action."""
+    """Test the wizard window binds its close key to its cancel action."""
     spy = CloseSpy()
     monkeypatch.setattr(wizard_window, 'bind_close', spy)
     with gui_root() as root:

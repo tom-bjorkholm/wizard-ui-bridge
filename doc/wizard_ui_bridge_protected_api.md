@@ -574,7 +574,8 @@ WizardUiBridgeTextual without textual installed raises ImportError
 naming the extra to install.
 
 Helpers for implementing a bridge of your own are in the modules
-wizard_ui_bridge.bridge_helpers and wizard_ui_bridge.form_helpers.
+wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
+wizard_ui_bridge.matrix_helpers.
 
 <a id="wizard_ui_bridge.__getattr__"></a>
 
@@ -598,10 +599,10 @@ Reusable path-input machinery for the Textual wizard bridge.
 
 The directory tree, the editable path input and the logic that fills
 the input from a tree selection are shared between the standalone path
-question and the directory picker opened from a form path field. This
-module holds that shared machinery: the path helpers, the _PathPick
-mixin that any host screen uses, and the _PickerScreen modal that a form
-opens for one path field.
+question and the directory picker opened from a form path field or a
+matrix path cell. This module holds that shared machinery: the path
+helpers, the _PathPick mixin that any host screen uses, and the
+_PickerScreen modal that a form or matrix opens for one path input.
 
 <a id="wizard_ui_bridge._path._start_dir"></a>
 
@@ -751,12 +752,12 @@ Consume the confirmed path text; overridden by the host.
 class _PickerScreen(_PathPick, ModalScreen[Optional[str]])
 ```
 
-Modal directory picker that fills a form path field.
+Modal directory picker that fills a form or matrix path input.
 
 It shows a directory tree and an editable path input, like the
 standalone path question. Selecting in the tree fills the input;
-Submit or Return returns the text to the form, while Cancel or
-Escape returns nothing so the field keeps its current value.
+Submit or Return returns the text to the form or matrix, while Cancel
+or Escape returns nothing so the input keeps its current value.
 
 <a id="wizard_ui_bridge._path._PickerScreen.__init__"></a>
 
@@ -821,7 +822,7 @@ Close the picker without returning a path.
 def _confirm(value: str) -> None
 ```
 
-Return the confirmed path text to the form.
+Return the confirmed path text to the form or matrix.
 
 <a id="wizard_ui_bridge._ask_cell"></a>
 
@@ -1951,10 +1952,10 @@ Pass a help text only to the ask methods and readers that accept it.
 
 The typed ask methods, ask_table() and the AskReader of the table helpers
 gained a keyword-only help_text parameter after bridges outside this
-package were written. The code of this package calls them through
-help_kwargs(), which leaves the help text out, with a DeprecationWarning,
-for a method or reader that does not accept it yet, so an older bridge
-keeps working until it is updated.
+package were written. The code of this package calls the typed ask
+methods and the readers through help_kwargs(), which leaves the help
+text out, with a DeprecationWarning, for a method or reader that does
+not accept it yet, so an older bridge keeps working until it is updated.
 
 <a id="wizard_ui_bridge._help.HelpKwargs"></a>
 
@@ -2647,9 +2648,9 @@ An answer to a choice cell in a matrix form.
   attributes of the cell.
 - `value` - The chosen value, one of the choices, or None. A final
   answer is None only when the choice is nullable and left
-  empty, or when the choice is disabled by a partial validator
-  because it is irrelevant given the current state of the form.
-  Otherwise None only tells a partial validator that a choice
+  empty, or when the choice is disabled by a validator because
+  it is irrelevant given the current state of the form.
+  Otherwise None only tells a validator that a choice
   with no default has not been answered yet: a bridge makes
   sure such a choice is answered before the form is submitted
   for final validation.
@@ -3271,14 +3272,16 @@ Result of validating a partly filled matrix form.
   other cells' inputs, as a tuple of
   (cell_position, value) pairs. Each value must match
   the answer type of the cell in that position. A bridge
-  applies each request during live editing as if the
-  user had typed the value; setting a value equal to
-  the one already there is a no-op, so a validator
-  that emits a stable value does not loop. The validator
-  owns idempotency: it should emit a prefill only when
-  it means to fill or overwrite the target. A prefill
-  aimed at the cell that just changed is ignored, so
-  writing back never fights the user's current edit.
+  applies each request when the matrix is first shown
+  and during live editing as if the user had typed
+  the value; setting a value equal to the one already
+  there is a no-op, so a validator that emits a stable
+  value does not loop. The validator owns idempotency:
+  it should emit a prefill only when it means to fill
+  or overwrite the target. A prefill aimed at the cell
+  that just changed is ignored, so writing back never
+  fights the user's current edit; when the matrix is
+  first shown no cell has changed, so none is ignored.
   A prefill aimed at a disabled cell is still applied,
   so the value shows in the greyed cell and takes effect
   if the cell is later enabled. A cell position outside
@@ -4226,7 +4229,7 @@ the message.
   cells. A variable number of rows requires both
   min_rows and max_rows to be non-None, and
   0 <= min_rows <= len(cells) <= max_rows.
-- `max_rows` - Maximum number of rows the user may add the table
+- `max_rows` - Maximum number of rows the user may grow the table
   to, or None when rows are fixed to the rows in
   cells. A variable number of rows requires both
   min_rows and max_rows to be non-None.
@@ -4294,11 +4297,12 @@ When live_validator is given, the base implementation calls it
 first for the whole form, with None, without showing its message,
 and then after each field is answered, passing the current answers
 and the index of the field just answered. It shows the returned
-message and skips asking the fields listed in disable_row_idxs,
-which keep their current answer: the latest answer or prefill,
-else their start value, default or not-yet-answered value. Each
-prefill is applied to the answers at once, as if the user had
-typed it, also to a disabled field, and is the start value of its
+message when the form is not valid, and skips asking the fields
+listed in disable_row_idxs, which keep their current answer: the
+latest answer or prefill, else their start value, default or
+not-yet-answered value. Each prefill is applied to the answers at
+once, as if the user had typed it, also to a disabled field, and
+is the start value of its
 field when that field is asked. WizardBack steps to the previous asked
 field, which starts with the answer the user gave it (a sensitive
 field keeps it on an empty answer); from the
@@ -4358,7 +4362,7 @@ Return True when the bridge can show the given form field.
 A bridge that overrides ask_form() may not yet support all
 the AskField types. This method returns True when the bridge can
 show the given field, and False when it cannot. The base implementation
-returns True only for the field types that oldest form bridges support,
+returns True only for the field types the oldest form bridges support,
 so a bridge that overrides ask_form() should override this method as
 well. The base implementation returns False for a nullable choice
 field, since a bridge written before ask_choice() took nullable
@@ -4391,7 +4395,7 @@ Ask the user to fill in a form faking unsupported field types.
 
 This is a temporary migration aid for a wizard that uses field types
 the bridge does not yet support. It replaces each unsupported field
-with a supported field that asks the question and inserts a partial
+with a supported field that asks the question and inserts a live
 form validator that guides the answer to something that can be
 converted to the unsupported field type. ask_form() is then called
 with the modified fields and validator, and the answers are converted
@@ -4466,15 +4470,15 @@ cell, and from the first cell propagates so the wizard steps to
 the previous question.
 
 In the base implementation the partial validator is called first
-for the whole matrix, then after each cell is answered and after
-each change of shape. Its message is shown when the matrix is not
-valid, its disabled cells are skipped and keep their answers, and
-each prefill is applied to the answers at once, as if the user had
-typed it, also to a disabled cell, and is the start value of its
-cell when that cell is asked. A cell asked again after WizardBack
-starts with the answer the user gave it. The message is advisory
-only: the matrix is returned even when it is not valid, so the
-wizard must check the answers.
+for the whole matrix, without showing its message, then after each
+cell is answered and after each change of shape. Its message is
+shown when the matrix is not valid, its disabled cells are skipped
+and keep their answers, and each prefill is applied to the answers
+at once, as if the user had typed it, also to a disabled cell, and
+is the start value of its cell when that cell is asked. A cell
+asked again after WizardBack starts with the answer the user gave
+it. The message is advisory only: the matrix is returned even when
+it is not valid, so the wizard must check the answers.
 
 Any serious application or library using GUI, textual, curses or
 web interfaces should override this method to show the whole matrix
@@ -5084,11 +5088,12 @@ Return value as the text a user types for it, or None for None.
 
 # wizard\_ui\_bridge.\_table
 
-Variable-row table editing shared by the wizard UI bridges.
+Variable-row table editing of the console bridge.
 
 This module holds the console row-menu editor used when the console
 bridge is asked for a variable-row table. The descriptor for rows added
-at run time is bridge_helpers.new_row_template(), shared by all bridges.
+at run time is bridge_helpers.new_row_template(), shared with the base
+WizardUiBridge.ask_table().
 
 The console editor shows the whole table as a numbered overview each
 round and then asks one action prompt last, so the actions and any
@@ -5839,16 +5844,17 @@ Return the built cell at a position of the current shape.
 
 # wizard\_ui\_bridge.\_calendar
 
-A modal month calendar for the Textual date and date-time fields.
+A modal month calendar for the Textual date and date-time inputs.
 
-A date field, and the date part of a date-time field, are shown in the
-Textual form as a text input paired with a Pick button. Pressing that
-button, or typing the '?' token into the input, opens this modal
-calendar. The user steps between months and years, moves between the
-days of the shown month with the arrow keys, and clicks a day to return
-it; Escape or the Cancel button returns nothing so the input is left
-unchanged. Days outside a field's inclusive bounds are shown disabled,
-so the calendar only offers acceptable dates.
+A date field or cell, and the date part of a date-time field or cell,
+are shown in the Textual form and matrix form as a text input paired
+with a Pick button. Pressing that button, or typing the '?' token into
+the input, opens this modal calendar. The user steps between months and
+years, moves between the days of the shown month with the arrow keys,
+and clicks a day to return it; Escape or the Cancel button returns
+nothing so the input is left unchanged. Days outside a field's or
+cell's inclusive bounds are shown disabled, so the calendar only offers
+acceptable dates.
 
 <a id="wizard_ui_bridge._calendar._shift"></a>
 
@@ -6128,8 +6134,9 @@ WizardUiBridge.ask_form(). A cell asked again starts with the answer the
 user gave it; a sensitive cell, which cannot show it, keeps it on an
 empty answer.
 
-A partial validator gets each answered cell, and the whole matrix after
-a shape change; its message is shown when the matrix is not valid, its
+A partial validator gets the whole matrix first, without its message
+being shown, then each answered cell, and the whole matrix after a
+shape change; its message is shown when the matrix is not valid, its
 disabled cells are skipped, and each prefill is applied to the answers
 at once, as if the user had typed it, also to a disabled cell. It is the
 start value of its cell when that cell is asked, so a nullable cell
@@ -6476,8 +6483,8 @@ while its validator objects, so when an enabled faked field comes back
 with text that cannot be converted, the form is asked again, every field
 starting with the answer just given and the parse error as the reason.
 The parsing, formatting and range messages are shared with the console
-and Textual forms through the wizard_ui_bridge._parse module, so the
-faked fields accept exactly the same text.
+and Textual forms and matrix forms through the wizard_ui_bridge._parse
+module, so the faked fields accept exactly the same text.
 
 The bridge's ask_form() gets the validator as live_validator, or, with a
 DeprecationWarning, as partial_validator when it was written before
@@ -7935,8 +7942,8 @@ input for a float, time or duration field. A live validator, when
 given, runs when the form is shown, to disable rows and write
 prefills, and after each change to show advisory feedback as well.
 On submit the validator runs first, then each enabled field is
-validated, so the returned answers are complete and a choice with no
-default is always answered. The first field that fails gets the
+validated, so the returned answers are complete and a choice that is
+not nullable is always answered. The first field that fails gets the
 keyboard focus.
 
 A rejected field is named in the shared status line and its label is
@@ -8165,7 +8172,7 @@ def _report(index: Optional[int], message: str) -> None
 
 Show a message, naming and marking the field it complains of.
 
-A message given no field index, such as one from the partial
+A message given no field index, such as one from the live
 validator, is about the whole form: it is shown unchanged and no
 field label is marked.
 
@@ -8650,7 +8657,7 @@ def _path_picked(result: Optional[str]) -> None
 Fill the path input with the picked path, if any.
 
 Setting the input value raises Input.Changed, so the answer and
-the partial validator update as if the user had typed the path.
+the validator update as if the user had typed the path.
 
 <a id="wizard_ui_bridge._textual_cell.CellInput._date_picked"></a>
 

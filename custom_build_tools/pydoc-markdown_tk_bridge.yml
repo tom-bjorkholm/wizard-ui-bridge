@@ -1,4 +1,4 @@
-# pydoc-markdown.yml
+# pydoc-markdown_tk_bridge.yml
 loaders:
   - type: python
     # Where to search for Python packages/modules
@@ -10,10 +10,12 @@ loaders:
 
 processors:
   - type: filter
-    # Optional: skip private members, etc.
+    # Skip private modules and members, keep the package's own
+    # docstring. A module name is dotted, so test its last part.
     expression: >
-      (not name.startswith('_') or name in ('__init__', '__call__')) and
-      default()
+      (not name.split('.')[-1].startswith('_') or
+      name in ('__init__', '__call__')) and
+      (default() or name == 'wizard_tk_bridge')
     skip_empty_modules: true
     exclude_private: true
   - type: smart

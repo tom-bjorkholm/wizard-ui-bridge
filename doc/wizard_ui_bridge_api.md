@@ -1,7 +1,6 @@
 # Table of Contents
 
-* [wizard\_ui\_bridge.\_ask\_cell](#wizard_ui_bridge._ask_cell)
-  * [ask\_cell\_value](#wizard_ui_bridge._ask_cell.ask_cell_value)
+* [wizard\_ui\_bridge](#wizard_ui_bridge)
 * [wizard\_ui\_bridge.form\_defs](#wizard_ui_bridge.form_defs)
   * [value\_out\_of\_range](#wizard_ui_bridge.form_defs.value_out_of_range)
   * [AskFieldCommon](#wizard_ui_bridge.form_defs.AskFieldCommon)
@@ -40,10 +39,6 @@
     * [ask\_multi](#wizard_ui_bridge.console.WizardUiBridgeConsole.ask_multi)
     * [error\_file](#wizard_ui_bridge.console.WizardUiBridgeConsole.error_file)
     * [show](#wizard_ui_bridge.console.WizardUiBridgeConsole.show)
-* [wizard\_ui\_bridge.\_start](#wizard_ui_bridge._start)
-  * [StartKwargs](#wizard_ui_bridge._start.StartKwargs)
-  * [StartArgs](#wizard_ui_bridge._start.StartArgs)
-  * [start\_args](#wizard_ui_bridge._start.start_args)
 * [wizard\_ui\_bridge.matrix\_helpers](#wizard_ui_bridge.matrix_helpers)
   * [cell\_at](#wizard_ui_bridge.matrix_helpers.cell_at)
   * [valid\_cell\_prefills](#wizard_ui_bridge.matrix_helpers.valid_cell_prefills)
@@ -54,11 +49,6 @@
   * [column\_name](#wizard_ui_bridge.matrix_helpers.column_name)
   * [message\_name](#wizard_ui_bridge.matrix_helpers.message_name)
   * [compact\_width](#wizard_ui_bridge.matrix_helpers.compact_width)
-* [wizard\_ui\_bridge.\_help](#wizard_ui_bridge._help)
-  * [HelpKwargs](#wizard_ui_bridge._help.HelpKwargs)
-  * [help\_kwargs](#wizard_ui_bridge._help.help_kwargs)
-  * [warn\_deprecated](#wizard_ui_bridge._help.warn_deprecated)
-  * [accepts\_keyword](#wizard_ui_bridge._help.accepts_keyword)
 * [wizard\_ui\_bridge.matrix\_cell\_defs](#wizard_ui_bridge.matrix_cell_defs)
   * [value\_out\_of\_range](#wizard_ui_bridge.matrix_cell_defs.value_out_of_range)
   * [has\_time\_zone](#wizard_ui_bridge.matrix_cell_defs.has_time_zone)
@@ -149,40 +139,6 @@
   * [load\_textual\_bridge](#wizard_ui_bridge.factory.load_textual_bridge)
   * [UiBridgeType](#wizard_ui_bridge.factory.UiBridgeType)
   * [make\_text\_ui\_bridge](#wizard_ui_bridge.factory.make_text_ui_bridge)
-* [wizard\_ui\_bridge.\_parse](#wizard_ui_bridge._parse)
-  * [NEW\_FIELD\_TYPES](#wizard_ui_bridge._parse.NEW_FIELD_TYPES)
-  * [NEW\_CELL\_TYPES](#wizard_ui_bridge._parse.NEW_CELL_TYPES)
-  * [parse\_float](#wizard_ui_bridge._parse.parse_float)
-  * [parse\_date](#wizard_ui_bridge._parse.parse_date)
-  * [parse\_time](#wizard_ui_bridge._parse.parse_time)
-  * [parse\_datetime](#wizard_ui_bridge._parse.parse_datetime)
-  * [parse\_duration](#wizard_ui_bridge._parse.parse_duration)
-  * [format\_duration](#wizard_ui_bridge._parse.format_duration)
-  * [format\_new\_value](#wizard_ui_bridge._parse.format_new_value)
-  * [ordered\_range\_error](#wizard_ui_bridge._parse.ordered_range_error)
-  * [ask\_typed](#wizard_ui_bridge._parse.ask_typed)
-  * [resolve\_new](#wizard_ui_bridge._parse.resolve_new)
-  * [new\_answer](#wizard_ui_bridge._parse.new_answer)
-  * [field\_hint](#wizard_ui_bridge._parse.field_hint)
-  * [value\_from\_text](#wizard_ui_bridge._parse.value_from_text)
-  * [error\_from\_text](#wizard_ui_bridge._parse.error_from_text)
-  * [fake\_field](#wizard_ui_bridge._parse.fake_field)
-* [wizard\_ui\_bridge.\_matrix\_console](#wizard_ui_bridge._matrix_console)
-  * [ConsoleMatrix](#wizard_ui_bridge._matrix_console.ConsoleMatrix)
-    * [\_\_init\_\_](#wizard_ui_bridge._matrix_console.ConsoleMatrix.__init__)
-    * [run](#wizard_ui_bridge._matrix_console.ConsoleMatrix.run)
-* [wizard\_ui\_bridge.\_fake](#wizard_ui_bridge._fake)
-  * [LiveKwargs](#wizard_ui_bridge._fake.LiveKwargs)
-  * [ask\_form\_faking](#wizard_ui_bridge._fake.ask_form_faking)
-  * [live\_kwargs](#wizard_ui_bridge._fake.live_kwargs)
-* [wizard\_ui\_bridge.\_table\_matrix](#wizard_ui_bridge._table_matrix)
-  * [TableMatrix](#wizard_ui_bridge._table_matrix.TableMatrix)
-    * [\_\_init\_\_](#wizard_ui_bridge._table_matrix.TableMatrix.__init__)
-    * [request](#wizard_ui_bridge._table_matrix.TableMatrix.request)
-    * [values](#wizard_ui_bridge._table_matrix.TableMatrix.values)
-    * [cell\_name](#wizard_ui_bridge._table_matrix.TableMatrix.cell_name)
-* [wizard\_ui\_bridge.\_textual\_widgets](#wizard_ui_bridge._textual_widgets)
-  * [plain\_tooltip](#wizard_ui_bridge._textual_widgets.plain_tooltip)
 * [wizard\_ui\_bridge.bridge\_helpers](#wizard_ui_bridge.bridge_helpers)
   * [ERASE\_TOKEN](#wizard_ui_bridge.bridge_helpers.ERASE_TOKEN)
   * [NO\_CHOICE](#wizard_ui_bridge.bridge_helpers.NO_CHOICE)
@@ -219,47 +175,28 @@
     * [supports\_form\_field](#wizard_ui_bridge.textual_bridge.WizardUiBridgeTextual.supports_form_field)
     * [error\_file](#wizard_ui_bridge.textual_bridge.WizardUiBridgeTextual.error_file)
     * [show](#wizard_ui_bridge.textual_bridge.WizardUiBridgeTextual.show)
-* [wizard\_ui\_bridge.\_textual\_cell](#wizard_ui_bridge._textual_cell)
-  * [CellInput](#wizard_ui_bridge._textual_cell.CellInput)
-    * [\_\_init\_\_](#wizard_ui_bridge._textual_cell.CellInput.__init__)
-    * [value](#wizard_ui_bridge._textual_cell.CellInput.value)
-    * [answer](#wizard_ui_bridge._textual_cell.CellInput.answer)
-    * [error](#wizard_ui_bridge._textual_cell.CellInput.error)
-    * [settle](#wizard_ui_bridge._textual_cell.CellInput.settle)
-    * [take\_change](#wizard_ui_bridge._textual_cell.CellInput.take_change)
-    * [write](#wizard_ui_bridge._textual_cell.CellInput.write)
-    * [set\_enabled](#wizard_ui_bridge._textual_cell.CellInput.set_enabled)
-    * [wants\_calendar](#wizard_ui_bridge._textual_cell.CellInput.wants_calendar)
-    * [open\_dialog](#wizard_ui_bridge._textual_cell.CellInput.open_dialog)
-  * [build\_input](#wizard_ui_bridge._textual_cell.build_input)
 
-<a id="wizard_ui_bridge._ask_cell"></a>
+<a id="wizard_ui_bridge"></a>
 
-# wizard\_ui\_bridge.\_ask\_cell
+# wizard\_ui\_bridge
 
-Ask one form field or matrix cell with the typed ask methods.
+Public API for the wizard user interface bridge.
 
-The base WizardUiBridge.ask_form() and ask_matrix_form() both ask one
-question at a time. Every Ask*Field derives from its Ask*Cell, so a
-single function asks either, given the question to show, through the
-public typed ask methods of the bridge, which a derived bridge may
-override. The help text of the cell is passed as help_text, so a console
-user can ask to see it, and its start value as start_value.
+A wizard asks a user a series of questions. WizardUiBridge is the
+user-interface-independent way to ask them, so that one wizard can run
+on a plain console, on a full-screen Textual user interface, or on any
+other bridge an application implements.
 
-<a id="wizard_ui_bridge._ask_cell.ask_cell_value"></a>
+The Textual bridge needs the optional textual package, installed with
+the extra `wizard-ui-bridge[textual]`. Textual is imported only when
+the Textual bridge is actually used, so importing this package, or
+asking for WizardUiBridgeConsole, never imports Textual. Asking for
+WizardUiBridgeTextual without textual installed raises ImportError
+naming the extra to install.
 
-#### ask\_cell\_value
-
-```python
-def ask_cell_value(bridge: 'WizardUiBridge', question: str,
-                   cell: AskCell) -> Optional[PrefillValueType]
-```
-
-Ask the value of an input cell or form field and return it.
-
-The value has the answer type of the cell (see PrefillValueType), or
-is None for an empty nullable answer. A label cell has no value and
-must not be passed.
+Helpers for implementing a bridge of your own are in the modules
+wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
+wizard_ui_bridge.matrix_helpers.
 
 <a id="wizard_ui_bridge.form_defs"></a>
 
@@ -881,58 +818,6 @@ This method prints the message to the console.
 
 - `message` - The message to show the user.
 
-<a id="wizard_ui_bridge._start"></a>
-
-# wizard\_ui\_bridge.\_start
-
-Pass a start value only to the ask methods that accept it.
-
-The typed ask methods gained a keyword-only start_value parameter after
-bridges outside this package were written. The code of this package
-calls them through start_args(). For a method that does not accept
-start_value yet, the start value is passed as the default instead, and
-the question is not nullable. A DeprecationWarning names the method.
-The question then still starts with the value, but an emptied answer
-gives the start value and never None, as before start_value existed.
-
-<a id="wizard_ui_bridge._start.StartKwargs"></a>
-
-## StartKwargs Objects
-
-```python
-class StartKwargs(TypedDict, Generic[_V])
-```
-
-The keyword arguments that carry a start value to an ask method.
-
-<a id="wizard_ui_bridge._start.StartArgs"></a>
-
-## StartArgs Objects
-
-```python
-class StartArgs(NamedTuple, Generic[_V, _D])
-```
-
-The default, nullable and start keyword arguments for a method.
-
-<a id="wizard_ui_bridge._start.start_args"></a>
-
-#### start\_args
-
-```python
-def start_args(method: Callable[..., object],
-               start_value: Optional[_V],
-               default: _D,
-               nullable: bool = False) -> StartArgs[_V, _D]
-```
-
-Return how to pass default, nullable and start_value to method.
-
-With no start value, default and nullable are passed unchanged. A
-method that takes start_value, by name or as **kwargs, also gets
-the start value. Any other method gets the start value as its
-default and nullable False, and a DeprecationWarning names it.
-
 <a id="wizard_ui_bridge.matrix_helpers"></a>
 
 # wizard\_ui\_bridge.matrix\_helpers
@@ -1086,69 +971,6 @@ inputs side by side. A typed input fits a typical value rather than
 its format hint, and a choice or multi-choice input fits its longest
 choice. A yes/no check box has no text part and a label no input, so
 both give None.
-
-<a id="wizard_ui_bridge._help"></a>
-
-# wizard\_ui\_bridge.\_help
-
-Pass a help text only to the ask methods and readers that accept it.
-
-The typed ask methods, ask_table() and the AskReader of the table helpers
-gained a keyword-only help_text parameter after bridges outside this
-package were written. The code of this package calls them through
-help_kwargs(), which leaves the help text out, with a DeprecationWarning,
-for a method or reader that does not accept it yet, so an older bridge
-keeps working until it is updated.
-
-<a id="wizard_ui_bridge._help.HelpKwargs"></a>
-
-## HelpKwargs Objects
-
-```python
-class HelpKwargs(TypedDict)
-```
-
-The keyword arguments that carry a help text to an ask method.
-
-<a id="wizard_ui_bridge._help.help_kwargs"></a>
-
-#### help\_kwargs
-
-```python
-def help_kwargs(method: Callable[..., object],
-                help_text: Optional[str]) -> HelpKwargs
-```
-
-Return help_text as keyword arguments for method, if it takes them.
-
-A method that takes neither a help_text parameter nor **kwargs gets
-no keyword arguments, and a DeprecationWarning names the method.
-
-<a id="wizard_ui_bridge._help.warn_deprecated"></a>
-
-#### warn\_deprecated
-
-```python
-def warn_deprecated(message: str) -> None
-```
-
-Warn of a deprecated use, naming the caller outside this package.
-
-The warning is attributed to the first line of code outside this
-package on the way here, such as the wizard's call, not to a line of
-this package, so the caller's warning filters apply to it.
-
-<a id="wizard_ui_bridge._help.accepts_keyword"></a>
-
-#### accepts\_keyword
-
-```python
-def accepts_keyword(method: Callable[..., object], name: str) -> bool
-```
-
-Return whether method takes the keyword name, or any **kwargs.
-
-A positional-only parameter of that name cannot be given by keyword.
 
 <a id="wizard_ui_bridge.matrix_cell_defs"></a>
 
@@ -1696,9 +1518,9 @@ An answer to a choice cell in a matrix form.
   attributes of the cell.
 - `value` - The chosen value, one of the choices, or None. A final
   answer is None only when the choice is nullable and left
-  empty, or when the choice is disabled by a partial validator
-  because it is irrelevant given the current state of the form.
-  Otherwise None only tells a partial validator that a choice
+  empty, or when the choice is disabled by a validator because
+  it is irrelevant given the current state of the form.
+  Otherwise None only tells a validator that a choice
   with no default has not been answered yet: a bridge makes
   sure such a choice is answered before the form is submitted
   for final validation.
@@ -2267,14 +2089,16 @@ Result of validating a partly filled matrix form.
   other cells' inputs, as a tuple of
   (cell_position, value) pairs. Each value must match
   the answer type of the cell in that position. A bridge
-  applies each request during live editing as if the
-  user had typed the value; setting a value equal to
-  the one already there is a no-op, so a validator
-  that emits a stable value does not loop. The validator
-  owns idempotency: it should emit a prefill only when
-  it means to fill or overwrite the target. A prefill
-  aimed at the cell that just changed is ignored, so
-  writing back never fights the user's current edit.
+  applies each request when the matrix is first shown
+  and during live editing as if the user had typed
+  the value; setting a value equal to the one already
+  there is a no-op, so a validator that emits a stable
+  value does not loop. The validator owns idempotency:
+  it should emit a prefill only when it means to fill
+  or overwrite the target. A prefill aimed at the cell
+  that just changed is ignored, so writing back never
+  fights the user's current edit; when the matrix is
+  first shown no cell has changed, so none is ignored.
   A prefill aimed at a disabled cell is still applied,
   so the value shows in the greyed cell and takes effect
   if the cell is later enabled. A cell position outside
@@ -3056,7 +2880,7 @@ the message.
   cells. A variable number of rows requires both
   min_rows and max_rows to be non-None, and
   0 <= min_rows <= len(cells) <= max_rows.
-- `max_rows` - Maximum number of rows the user may add the table
+- `max_rows` - Maximum number of rows the user may grow the table
   to, or None when rows are fixed to the rows in
   cells. A variable number of rows requires both
   min_rows and max_rows to be non-None.
@@ -3124,11 +2948,12 @@ When live_validator is given, the base implementation calls it
 first for the whole form, with None, without showing its message,
 and then after each field is answered, passing the current answers
 and the index of the field just answered. It shows the returned
-message and skips asking the fields listed in disable_row_idxs,
-which keep their current answer: the latest answer or prefill,
-else their start value, default or not-yet-answered value. Each
-prefill is applied to the answers at once, as if the user had
-typed it, also to a disabled field, and is the start value of its
+message when the form is not valid, and skips asking the fields
+listed in disable_row_idxs, which keep their current answer: the
+latest answer or prefill, else their start value, default or
+not-yet-answered value. Each prefill is applied to the answers at
+once, as if the user had typed it, also to a disabled field, and
+is the start value of its
 field when that field is asked. WizardBack steps to the previous asked
 field, which starts with the answer the user gave it (a sensitive
 field keeps it on an empty answer); from the
@@ -3188,7 +3013,7 @@ Return True when the bridge can show the given form field.
 A bridge that overrides ask_form() may not yet support all
 the AskField types. This method returns True when the bridge can
 show the given field, and False when it cannot. The base implementation
-returns True only for the field types that oldest form bridges support,
+returns True only for the field types the oldest form bridges support,
 so a bridge that overrides ask_form() should override this method as
 well. The base implementation returns False for a nullable choice
 field, since a bridge written before ask_choice() took nullable
@@ -3221,7 +3046,7 @@ Ask the user to fill in a form faking unsupported field types.
 
 This is a temporary migration aid for a wizard that uses field types
 the bridge does not yet support. It replaces each unsupported field
-with a supported field that asks the question and inserts a partial
+with a supported field that asks the question and inserts a live
 form validator that guides the answer to something that can be
 converted to the unsupported field type. ask_form() is then called
 with the modified fields and validator, and the answers are converted
@@ -3296,15 +3121,15 @@ cell, and from the first cell propagates so the wizard steps to
 the previous question.
 
 In the base implementation the partial validator is called first
-for the whole matrix, then after each cell is answered and after
-each change of shape. Its message is shown when the matrix is not
-valid, its disabled cells are skipped and keep their answers, and
-each prefill is applied to the answers at once, as if the user had
-typed it, also to a disabled cell, and is the start value of its
-cell when that cell is asked. A cell asked again after WizardBack
-starts with the answer the user gave it. The message is advisory
-only: the matrix is returned even when it is not valid, so the
-wizard must check the answers.
+for the whole matrix, without showing its message, then after each
+cell is answered and after each change of shape. Its message is
+shown when the matrix is not valid, its disabled cells are skipped
+and keep their answers, and each prefill is applied to the answers
+at once, as if the user had typed it, also to a disabled cell, and
+is the start value of its cell when that cell is asked. A cell
+asked again after WizardBack starts with the answer the user gave
+it. The message is advisory only: the matrix is returned even when
+it is not valid, so the wizard must check the answers.
 
 Any serious application or library using GUI, textual, curses or
 web interfaces should override this method to show the whole matrix
@@ -3482,498 +3307,6 @@ Return a Textual bridge for a terminal, else a console bridge.
 
   A Textual bridge when Textual is installed and both streams are
   a terminal, otherwise a console bridge.
-
-<a id="wizard_ui_bridge._parse"></a>
-
-# wizard\_ui\_bridge.\_parse
-
-Text parsing and formatting for the typed form fields and cells.
-
-The float, date, time, date-time and duration form fields and matrix
-cells all need to turn user text into a typed value and a typed value
-back into text. This module holds that shared conversion, together with
-the human-readable hints and error messages, so the console form, the
-Textual form and matrix form and the ask_form_w_fake() fallback all agree
-on the accepted text. Every Ask*Field derives from its Ask*Cell, so each
-function taking a cell takes a field too.
-
-A duration is written as an optional day count and a clock part,
-``<days> d <hours>:<minutes>:<seconds>``, where the seconds may carry a
-decimal fraction, or as a single non-negative number of seconds. Dates,
-times and date-times use the ISO 8601 forms accepted by the standard
-library fromisoformat() parsers.
-
-<a id="wizard_ui_bridge._parse.NEW_FIELD_TYPES"></a>
-
-#### NEW\_FIELD\_TYPES
-
-The typed form field classes added on top of the original six.
-
-<a id="wizard_ui_bridge._parse.NEW_CELL_TYPES"></a>
-
-#### NEW\_CELL\_TYPES
-
-The typed cell classes, each the base of one of NEW_FIELD_TYPES.
-
-<a id="wizard_ui_bridge._parse.parse_float"></a>
-
-#### parse\_float
-
-```python
-def parse_float(text: str) -> Optional[float]
-```
-
-Return a finite float from text, or None when not a number.
-
-<a id="wizard_ui_bridge._parse.parse_date"></a>
-
-#### parse\_date
-
-```python
-def parse_date(text: str) -> Optional[date]
-```
-
-Return an ISO date from text, or None when not a valid date.
-
-<a id="wizard_ui_bridge._parse.parse_time"></a>
-
-#### parse\_time
-
-```python
-def parse_time(text: str) -> Optional[time]
-```
-
-Return an ISO time from text, or None when not a valid time.
-
-A time of 24:00 is the same time of day as 00:00.
-
-<a id="wizard_ui_bridge._parse.parse_datetime"></a>
-
-#### parse\_datetime
-
-```python
-def parse_datetime(text: str) -> Optional[datetime]
-```
-
-Return an ISO date-time from text, or None when not valid.
-
-A time of 24:00 is 00:00 of the next day.
-
-<a id="wizard_ui_bridge._parse.parse_duration"></a>
-
-#### parse\_duration
-
-```python
-def parse_duration(text: str) -> Optional[timedelta]
-```
-
-Return a duration from text, or None when it is not valid.
-
-A lone non-negative number is read as a count of seconds; otherwise
-the text must be ``<hours>:<minutes>:<seconds>`` with an optional
-``<days> d`` prefix, and the seconds may carry a decimal fraction.
-
-<a id="wizard_ui_bridge._parse.format_duration"></a>
-
-#### format\_duration
-
-```python
-def format_duration(value: timedelta) -> str
-```
-
-Return a duration as ``<days> d HH:MM:SS`` with any fraction.
-
-<a id="wizard_ui_bridge._parse.format_new_value"></a>
-
-#### format\_new\_value
-
-```python
-def format_new_value(value: object) -> str
-```
-
-Return the text a typed value would round-trip from.
-
-<a id="wizard_ui_bridge._parse.ordered_range_error"></a>
-
-#### ordered\_range\_error
-
-```python
-def ordered_range_error(minimum: Optional[object],
-                        maximum: Optional[object]) -> str
-```
-
-Return the message shown when a typed value is out of range.
-
-<a id="wizard_ui_bridge._parse.ask_typed"></a>
-
-#### ask\_typed
-
-```python
-def ask_typed(ask_text: _AskText, question: str, field: _TypedCell[_OrderedT],
-              parse: Callable[[str], Optional[_OrderedT]],
-              hint: str) -> Optional[_OrderedT]
-```
-
-Re-ask a typed field or cell through ask_text until it is usable.
-
-The hint is shown after the question and repeated in the parse-error
-message, so a console user learns the accepted text format. An empty
-answer yields the field default, or None when the field is nullable.
-The help text of the field is passed to ask_text as help_text, and
-its start value, formatted as text, as start_value.
-
-<a id="wizard_ui_bridge._parse.resolve_new"></a>
-
-#### resolve\_new
-
-```python
-def resolve_new(
-        field: AskCell, text: Optional[str]
-) -> tuple[Optional[PrefillValueType], Optional[str]]
-```
-
-Return the typed value for a typed field's or cell's text, and error.
-
-A None text is an empty nullable answer, which is valid and has no
-value. Otherwise the text is parsed and range-checked for the field's
-type; the error is the reason to re-ask when the value is not usable.
-
-<a id="wizard_ui_bridge._parse.new_answer"></a>
-
-#### new\_answer
-
-```python
-def new_answer(field: AskField, value: Optional[object]) -> AnswerField
-```
-
-Wrap a typed value in the answer matching a typed field.
-
-<a id="wizard_ui_bridge._parse.field_hint"></a>
-
-#### field\_hint
-
-```python
-def field_hint(field: AskCell) -> str
-```
-
-Return the format hint shown for a typed field or cell.
-
-<a id="wizard_ui_bridge._parse.value_from_text"></a>
-
-#### value\_from\_text
-
-```python
-def value_from_text(field: AskCell, text: str) -> Optional[PrefillValueType]
-```
-
-Return the typed value of a typed field or cell for widget text.
-
-An empty text yields the field default, matching how the console form
-treats an empty answer; a text of only whitespace is empty too. Other
-text is parsed; unparsable or out-of-range text yields None, and the
-caller reports the error.
-
-<a id="wizard_ui_bridge._parse.error_from_text"></a>
-
-#### error\_from\_text
-
-```python
-def error_from_text(field: AskCell, text: str) -> Optional[str]
-```
-
-Return the parse or range error of a typed field's or cell's text.
-
-Empty text, or text of only whitespace, is accepted when the field is
-nullable or has a default, and otherwise reports that a value is
-required.
-
-<a id="wizard_ui_bridge._parse.fake_field"></a>
-
-#### fake\_field
-
-```python
-def fake_field(field: AskField) -> AskTextField
-```
-
-Return the text field used to fake an unsupported typed field.
-
-It keeps the question, nullable, width hint, default and start value,
-the last two as text, and adds the accepted format to the help.
-
-<a id="wizard_ui_bridge._matrix_console"></a>
-
-# wizard\_ui\_bridge.\_matrix\_console
-
-Ask a matrix form one cell at a time, as a console does.
-
-The base WizardUiBridge.ask_matrix_form() cannot show a grid, so it asks
-each input cell in turn with the typed ask methods of the bridge, as the
-MatrixConsoleQuestion of the request directs. The cells are walked line
-by line: a line is a row in row order and a column in column order, and
-an item is one cell of a line.
-
-The walk is a queue of steps: a cell, a line that turns into its cells
-when it is reached (so a line asked after the width changed gets the new
-width), and a resize menu. When the matrix may be resized, ask_choice()
-offers a menu at two points:
-
-- after the first line with input cells, when the number of items may
-  change, so the user can set the width before the other lines are
-  asked and then fill each line completely, and
-- at the end, to append or delete the last line or item, or be done.
-
-An appended line or item asks its new input cells at once, before the
-menu is offered again; cells of lines still waiting in the queue are
-asked with those lines. Asked for help, a menu explains its actions.
-WizardBack steps back to the previously asked
-cell that can still be asked, also from a menu, and propagates from the
-first cell. The cells passed on the way back are walked again, so a cell
-skipped as disabled is asked if it is enabled by then, as in the base
-WizardUiBridge.ask_form(). A cell asked again starts with the answer the
-user gave it; a sensitive cell, which cannot show it, keeps it on an
-empty answer.
-
-A partial validator gets each answered cell, and the whole matrix after
-a shape change; its message is shown when the matrix is not valid, its
-disabled cells are skipped, and each prefill is applied to the answers
-at once, as if the user had typed it, also to a disabled cell. It is the
-start value of its cell when that cell is asked, so a nullable cell
-stays nullable. The message is advisory only: the wizard checks the
-returned answers.
-
-<a id="wizard_ui_bridge._matrix_console.ConsoleMatrix"></a>
-
-## ConsoleMatrix Objects
-
-```python
-class ConsoleMatrix()
-```
-
-A matrix form asked one cell at a time through a bridge.
-
-<a id="wizard_ui_bridge._matrix_console.ConsoleMatrix.__init__"></a>
-
-#### \_\_init\_\_
-
-```python
-def __init__(bridge: 'WizardUiBridge', request: MatrixRequest) -> None
-```
-
-Build the cells of the default shape with their start answers.
-
-<a id="wizard_ui_bridge._matrix_console.ConsoleMatrix.run"></a>
-
-#### run
-
-```python
-def run() -> list[list[Optional[AnswerCell]]]
-```
-
-Ask the cells and menus and return the answers of the matrix.
-
-**Raises**:
-
-- `WizardBack` - The user stepped back from the first cell.
-- `WizardCancelLevel` - The user cancelled the current level.
-- `WizardAbort` - The user abandoned the whole wizard.
-
-<a id="wizard_ui_bridge._fake"></a>
-
-# wizard\_ui\_bridge.\_fake
-
-Fake unsupported typed form fields as text fields.
-
-A wizard may use the float, date, time, date-time or duration form
-fields with a bridge that overrides ask_form() but was written before
-those field types existed. Such a bridge reports through
-supports_form_field() that it cannot show them. This module lets the
-wizard still use one form: each unsupported field is shown as a text
-field, a wrapping validator parses the text and guides the user to a
-convertible value, and the text answers are converted back to the
-requested typed answers.
-
-The whole form is shown by the bridge's own ask_form(), so the user still
-sees and edits every field together. A bridge may let a form through
-while its validator objects, so when an enabled faked field comes back
-with text that cannot be converted, the form is asked again, every field
-starting with the answer just given and the parse error as the reason.
-The parsing, formatting and range messages are shared with the console
-and Textual forms through the wizard_ui_bridge._parse module, so the
-faked fields accept exactly the same text.
-
-The bridge's ask_form() gets the validator as live_validator, or, with a
-DeprecationWarning, as partial_validator when it was written before
-live_validator existed.
-
-<a id="wizard_ui_bridge._fake.LiveKwargs"></a>
-
-## LiveKwargs Objects
-
-```python
-class LiveKwargs(TypedDict)
-```
-
-The keyword arguments that carry a validator to ask_form().
-
-<a id="wizard_ui_bridge._fake.ask_form_faking"></a>
-
-#### ask\_form\_faking
-
-```python
-def ask_form_faking(
-        bridge: _FakeableBridge, long_question: str, ask_fields: AskFields, *,
-        re_ask_reason: Optional[str],
-        live_validator: Optional[LiveFormValidator]) -> AnswerFields
-```
-
-Show a form, faking the fields the bridge cannot show as text.
-
-Raises RuntimeError when a field is unsupported and cannot be faked.
-
-<a id="wizard_ui_bridge._fake.live_kwargs"></a>
-
-#### live\_kwargs
-
-```python
-def live_kwargs(method: Callable[..., object],
-                validator: Optional[LiveFormValidator]) -> LiveKwargs
-```
-
-Return validator as keyword arguments for a bridge's ask_form().
-
-A method that takes neither live_validator nor **kwargs gets the
-validator as partial_validator, which it calls with a row index and
-never None, and a DeprecationWarning names the method.
-
-<a id="wizard_ui_bridge._table_matrix"></a>
-
-# wizard\_ui\_bridge.\_table\_matrix
-
-Ask a table question as a matrix form.
-
-The base WizardUiBridge.ask_table() describes the table as a matrix form
-with TableMatrix, asks it with ask_matrix_form() and turns the answers
-back into table cells. Row 0 of the matrix is a header of bold labels,
-and each table row is the matrix row below it, so table row r is matrix
-row r + 1. A read-only cell of a starting row is a label, and an editable
-cell is a text cell, or a choice cell when it has choices. The last row
-of the cell specification is bridge_helpers.new_row_template() with every
-column editable, and the matrix repeats it for each row the user appends
-below the starting rows. A matrix builds each row from its place in the
-specification, so a starting row that is deleted and appended again is
-that starting row again, with its labels and start values.
-
-A TableCell separates the value an input starts with from what an empty
-cell means, and so does an Ask*Cell: the value of an editable TableCell
-is the start_value of its matrix cell, and its nullable is kept. The
-matrix cell has no default, so an emptied cell means what an empty
-TableCell means.
-
-The partial check of a table is asked about one cell at a time, so the
-partial validator of the matrix remembers each cell the user has changed
-and checks the changed cell first, then the other changed cells in row
-order. The first rejection is the result, its message prefixed with the
-cell name when it is about another cell than the changed one. A bridge
-that blocks submitting an invalid matrix thus blocks while any changed
-cell is rejected, while a cell the user has not touched, such as an
-empty cell of a new row, does not complain before the user reaches it.
-
-<a id="wizard_ui_bridge._table_matrix.TableMatrix"></a>
-
-## TableMatrix Objects
-
-```python
-class TableMatrix()
-```
-
-A table question described as the cells of a matrix form.
-
-<a id="wizard_ui_bridge._table_matrix.TableMatrix.__init__"></a>
-
-#### \_\_init\_\_
-
-```python
-def __init__(columns: Sequence[TableColumn],
-             cells: Sequence[Sequence[TableCell]],
-             partial_check: Optional[PartialCheck],
-             help_text: Optional[str]) -> None
-```
-
-Build the matrix cells of the header, starting and new rows.
-
-Each input cell gets help_text as its help text.
-
-**Raises**:
-
-- `ValueError` - A row of cells does not hold one cell per column.
-
-<a id="wizard_ui_bridge._table_matrix.TableMatrix.request"></a>
-
-#### request
-
-```python
-def request(question: str, min_rows: Optional[int],
-            max_rows: Optional[int]) -> MatrixRequest
-```
-
-Return the matrix request of the table.
-
-**Raises**:
-
-- `ValueError` - A variable number of rows, with both min_rows and
-  max_rows given, does not satisfy 0 <= min_rows <=
-  number of starting rows <= max_rows.
-
-<a id="wizard_ui_bridge._table_matrix.TableMatrix.values"></a>
-
-#### values
-
-```python
-def values(answers: AnswerCells) -> list[list[Optional[str]]]
-```
-
-Return the table of cell values that matrix answers give.
-
-<a id="wizard_ui_bridge._table_matrix.TableMatrix.cell_name"></a>
-
-#### cell\_name
-
-```python
-def cell_name(_answers: AnswerCells, position: CellPosition) -> str
-```
-
-Return the name of a cell, such as 'city / Rename to'.
-
-The texts of the read-only cells of the row, or 'Row 2' when it
-has none, are followed by the header of the column.
-
-<a id="wizard_ui_bridge._textual_widgets"></a>
-
-# wizard\_ui\_bridge.\_textual\_widgets
-
-Header, id, message and calendar helpers for the Textual screens.
-
-The Textual screens show a header of messages above each question, and
-they map widget ids back to form field indexes and matrix cell positions.
-These pure helpers are kept apart from the screen classes so the main
-bridge module stays small; they hold no screen state. The input of a
-field or cell is built by wizard_ui_bridge._textual_cell.
-
-A form screen shows every field at once but reports validation in one
-shared status line, so the message helper here names the field a message
-complains about; without that name the user cannot tell which of the
-fields on the screen to correct. A matrix screen names a cell with
-wizard_ui_bridge.matrix_helpers.message_name() instead.
-
-<a id="wizard_ui_bridge._textual_widgets.plain_tooltip"></a>
-
-#### plain\_tooltip
-
-```python
-def plain_tooltip(text: Optional[str]) -> Optional[Text]
-```
-
-Return a help text as a tooltip shown as it is, not as markup.
 
 <a id="wizard_ui_bridge.bridge_helpers"></a>
 
@@ -4552,193 +3885,4 @@ Buffer a message for the next question's screen.
 
 A message shown when no further question follows is not
 displayed, because only a Textual screen renders it.
-
-<a id="wizard_ui_bridge._textual_cell"></a>
-
-# wizard\_ui\_bridge.\_textual\_cell
-
-The input of one form field or matrix cell in the Textual bridge.
-
-A form row and a matrix cell show the same kinds of input: a text input
-for text, integers and the typed values, a path input with a Browse
-button, a check box, a drop-down, a check-box list, and a date or
-date-time input with a calendar Pick button. :func:`build_input` builds
-the :class:`CellInput` for one Ask*Cell (every Ask*Field is one too),
-which reads the current answer value, reports the input's own validation
-error, writes a prefill into the input, enables or disables it, and opens
-the directory picker or the calendar of a path or date input.
-
-The input gets the id '{prefix}_{key}', such as 'field_3' in a form or
-'cell_1_2' in a matrix, and its Browse or Pick button the id
-'browse_{key}' or 'pick_{key}' and the class 'browse' or 'pick', so a
-screen maps the id of an event's widget back to its field or cell.
-
-The width hint of a cell sizes the text part of its input. Without one,
-a compact input, as in a matrix, gets the width of
-wizard_ui_bridge.matrix_helpers.compact_width(), and a compact path or
-date input gets a narrow '…' button instead of Browse or Pick.
-
-Textual posts a Changed event when an Input or a Select holding a value
-is mounted, which reaches the screen after its on_mount, so such an
-event is not a change by the user. :meth:`CellInput.settle` records the
-answer and error of a mounted input, and :meth:`CellInput.take_change`
-tells whether an event really changed them.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput"></a>
-
-## CellInput Objects
-
-```python
-class CellInput()
-```
-
-The built input of one field or cell, and how to use it.
-
-main is the input the user types in or selects from, which carries
-the id of the field or cell, and button the Browse or Pick button of
-a path or date input. widget is the widget to mount: main, or a row
-of main and its button.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.__init__"></a>
-
-#### \_\_init\_\_
-
-```python
-def __init__(cell: AskCell,
-             main: Widget,
-             button: Optional[Button] = None) -> None
-```
-
-Store the cell and its widgets, with no answer seen yet.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.value"></a>
-
-#### value
-
-```python
-def value() -> Optional[PrefillValueType]
-```
-
-Return the current answer value read from the input.
-
-An empty input gives the default, None when nullable, or an empty
-string for text. An input that fails its own check, such as text
-that is not a valid answer or too few chosen items, reads as not
-answered (see form_helpers.unanswered_value()), and error() tells
-why.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.answer"></a>
-
-#### answer
-
-```python
-def answer() -> AnswerCell
-```
-
-Return the current answer of the field or cell.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.error"></a>
-
-#### error
-
-```python
-def error() -> Optional[str]
-```
-
-Return the input's own validation error, or None when valid.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.settle"></a>
-
-#### settle
-
-```python
-def settle() -> None
-```
-
-Record what the input holds as seen, once mounted.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.take_change"></a>
-
-#### take\_change
-
-```python
-def take_change() -> bool
-```
-
-Return whether what the input holds changed since last seen.
-
-What it holds now is recorded as seen, so an event that only
-repeats it, such as the one Textual posts when the input is
-mounted, is not taken as a change. The content is compared, not
-the answer, since different text can give the same answer and
-error, such as an empty and an unreadable integer.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.write"></a>
-
-#### write
-
-```python
-def write(value: PrefillValueType) -> None
-```
-
-Write a prefill value into the input, even when it is disabled.
-
-The value has been checked against the cell type, see
-wizard_ui_bridge.form_helpers.prefill_value(). Setting the widget
-value raises the framework's change event, so the screen updates
-as if the user had typed it; an equal value raises none.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.set_enabled"></a>
-
-#### set\_enabled
-
-```python
-def set_enabled(enabled: bool) -> None
-```
-
-Enable or disable the input and any button beside it.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.wants_calendar"></a>
-
-#### wants\_calendar
-
-```python
-def wants_calendar() -> bool
-```
-
-Return whether a date input holds the calendar pick token.
-
-Typing the '?' token into a date or date-time input is an
-alternative to pressing the Pick button. The token is left in the
-input until the calendar closes, when it is replaced by the
-picked date or cleared on cancel.
-
-<a id="wizard_ui_bridge._textual_cell.CellInput.open_dialog"></a>
-
-#### open\_dialog
-
-```python
-def open_dialog() -> None
-```
-
-Open the directory picker or the calendar of the input.
-
-The picker is seeded with the path typed so far and the calendar
-with the date typed so far.
-
-<a id="wizard_ui_bridge._textual_cell.build_input"></a>
-
-#### build\_input
-
-```python
-def build_input(cell: AskCell,
-                prefix: str,
-                key: str,
-                compact: bool = False) -> CellInput
-```
-
-Build the input of an input cell or field, see the module docstring.
-
-A label cell has no input and must not be passed. The help text of
-the cell is the tooltip of the input.
 

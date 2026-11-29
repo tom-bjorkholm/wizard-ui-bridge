@@ -493,7 +493,7 @@ class WizardUiBridge:
                       cells. A variable number of rows requires both
                       min_rows and max_rows to be non-None, and
                       0 <= min_rows <= len(cells) <= max_rows.
-            max_rows: Maximum number of rows the user may add the table
+            max_rows: Maximum number of rows the user may grow the table
                       to, or None when rows are fixed to the rows in
                       cells. A variable number of rows requires both
                       min_rows and max_rows to be non-None.
@@ -553,11 +553,12 @@ class WizardUiBridge:
         first for the whole form, with None, without showing its message,
         and then after each field is answered, passing the current answers
         and the index of the field just answered. It shows the returned
-        message and skips asking the fields listed in disable_row_idxs,
-        which keep their current answer: the latest answer or prefill,
-        else their start value, default or not-yet-answered value. Each
-        prefill is applied to the answers at once, as if the user had
-        typed it, also to a disabled field, and is the start value of its
+        message when the form is not valid, and skips asking the fields
+        listed in disable_row_idxs, which keep their current answer: the
+        latest answer or prefill, else their start value, default or
+        not-yet-answered value. Each prefill is applied to the answers at
+        once, as if the user had typed it, also to a disabled field, and
+        is the start value of its
         field when that field is asked. WizardBack steps to the previous asked
         field, which starts with the answer the user gave it (a sensitive
         field keeps it on an empty answer); from the
@@ -611,7 +612,7 @@ class WizardUiBridge:
         A bridge that overrides ask_form() may not yet support all
         the AskField types. This method returns True when the bridge can
         show the given field, and False when it cannot. The base implementation
-        returns True only for the field types that oldest form bridges support,
+        returns True only for the field types the oldest form bridges support,
         so a bridge that overrides ask_form() should override this method as
         well. The base implementation returns False for a nullable choice
         field, since a bridge written before ask_choice() took nullable
@@ -638,7 +639,7 @@ class WizardUiBridge:
 
         This is a temporary migration aid for a wizard that uses field types
         the bridge does not yet support. It replaces each unsupported field
-        with a supported field that asks the question and inserts a partial
+        with a supported field that asks the question and inserts a live
         form validator that guides the answer to something that can be
         converted to the unsupported field type. ask_form() is then called
         with the modified fields and validator, and the answers are converted
@@ -705,15 +706,15 @@ class WizardUiBridge:
         the previous question.
 
         In the base implementation the partial validator is called first
-        for the whole matrix, then after each cell is answered and after
-        each change of shape. Its message is shown when the matrix is not
-        valid, its disabled cells are skipped and keep their answers, and
-        each prefill is applied to the answers at once, as if the user had
-        typed it, also to a disabled cell, and is the start value of its
-        cell when that cell is asked. A cell asked again after WizardBack
-        starts with the answer the user gave it. The message is advisory
-        only: the matrix is returned even when it is not valid, so the
-        wizard must check the answers.
+        for the whole matrix, without showing its message, then after each
+        cell is answered and after each change of shape. Its message is
+        shown when the matrix is not valid, its disabled cells are skipped
+        and keep their answers, and each prefill is applied to the answers
+        at once, as if the user had typed it, also to a disabled cell, and
+        is the start value of its cell when that cell is asked. A cell
+        asked again after WizardBack starts with the answer the user gave
+        it. The message is advisory only: the matrix is returned even when
+        it is not valid, so the wizard must check the answers.
 
         Any serious application or library using GUI, textual, curses or
         web interfaces should override this method to show the whole matrix

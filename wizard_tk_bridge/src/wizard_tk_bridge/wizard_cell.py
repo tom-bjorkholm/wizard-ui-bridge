@@ -168,11 +168,11 @@ class CellInput:
     def value(self) -> Optional[PrefillValueType]:
         """Return the current answer value read from the input.
 
-        An empty input gives the default, or None when there is no
-        default. An input that fails its own check, such as text that is
-        not a valid answer or too few chosen items, reads as not answered
-        (see wizard_ui_bridge.form_helpers.unanswered_value()), and
-        error() tells why.
+        An empty input gives the default, None when nullable, or an empty
+        string for text. An input that fails its own check, such as text
+        that is not a valid answer or too few chosen items, reads as not
+        answered (see wizard_ui_bridge.form_helpers.unanswered_value()),
+        and error() tells why.
         """
         if self.error() is not None:
             return unanswered_value(self.cell)

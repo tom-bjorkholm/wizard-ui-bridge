@@ -14,7 +14,8 @@ WizardUiBridgeTextual without textual installed raises ImportError
 naming the extra to install.
 
 Helpers for implementing a bridge of your own are in the modules
-wizard_ui_bridge.bridge_helpers and wizard_ui_bridge.form_helpers.
+wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
+wizard_ui_bridge.matrix_helpers.
 """
 
 # Copyright (c) 2026 Tom Björkholm

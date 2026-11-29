@@ -21,7 +21,8 @@ one each of those.
 ## Read the wizard-ui-bridge examples first
 
 This README covers only what Tk adds. The bridge API itself — the ask methods,
-the navigation requests, tables, forms and typed form fields — is taught by the
+the navigation requests, tables, forms, typed form fields and matrix forms — is
+taught by the
 [wizard-ui-bridge teaching examples](https://github.com/tom-bjorkholm/wizard-ui-bridge/blob/master/wizard_ui_bridge/example/src/wizard_ui_example/README.md),
 which are the intended reading before this folder. Everything they teach holds
 here, because they are teaching the wizard's side of the same interface.
@@ -116,6 +117,8 @@ python -m wizard_tk_example.run_e04_table_question
 
 Every example opens a real window, so a working display is needed; there is no
 `--ui` switch here, since a Tk bridge is the only bridge these examples use.
+On macOS 27 or later with a Tk older than 9.0.5, which is likely to hang, the
+bridge first warns once that Tk is too old; the cure is a newer Python.
 
 ## `e01_cli_wizard.py`: the bridge owns the Tk application
 

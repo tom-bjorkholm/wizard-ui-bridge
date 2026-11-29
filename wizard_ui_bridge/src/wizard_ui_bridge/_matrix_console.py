@@ -28,8 +28,9 @@ WizardUiBridge.ask_form(). A cell asked again starts with the answer the
 user gave it; a sensitive cell, which cannot show it, keeps it on an
 empty answer.
 
-A partial validator gets each answered cell, and the whole matrix after
-a shape change; its message is shown when the matrix is not valid, its
+A partial validator gets the whole matrix first, without its message
+being shown, then each answered cell, and the whole matrix after a
+shape change; its message is shown when the matrix is not valid, its
 disabled cells are skipped, and each prefill is applied to the answers
 at once, as if the user had typed it, also to a disabled cell. It is the
 start value of its cell when that cell is asked, so a nullable cell

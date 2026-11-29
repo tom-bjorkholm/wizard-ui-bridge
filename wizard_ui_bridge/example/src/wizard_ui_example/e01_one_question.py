@@ -34,8 +34,8 @@ ask_text() asks for one line of free text and returns it as a str (or
 None). Three of its options appear here:
 
 - default: an empty answer returns the default instead of an empty string.
-- nullable: an empty answer with no default returns None, so the caller
-  can tell "left blank" apart from a real value.
+- nullable: an empty answer returns None, so the caller can tell "left
+  blank" apart from a real value. No default is allowed together with it.
 - sensitive: the bridge must not echo the text (a password field, or
   getpass on a real console). No default is allowed together with it.
 

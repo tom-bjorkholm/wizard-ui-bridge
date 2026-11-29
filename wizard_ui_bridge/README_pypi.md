@@ -26,9 +26,13 @@ This package is a good fit when one or more of these apply:
   and you do not want the questions to be tied to one user interface.
 - You want typed questions, each with validation and re-asking: text,
   integer, path, yes/no, choice and multi-choice asked one at a time, and
-  float, date, time, date and time and duration as fields of a form.
+  float, date, time, date and time and duration as fields of a form or
+  cells of a matrix form.
 - You want to ask a whole form at once where the user interface can show
   one, and fall back to one question at a time where it cannot.
+- You want to ask a grid of values, such as one row per person and one
+  column per weekday, as a matrix form that the user may also grow and
+  shrink by whole rows or columns.
 - You want the user to be able to go back a step or cancel, without every
   question having to handle that.
 - You want a full-screen text user interface for free when the program
@@ -116,12 +120,29 @@ rows = bridge.ask_int('Rows', min_value=1)
   The typed fields a form is built from, each with a matching
   `Answer...Field`.
 
+- `LiveFormValidator`
+  An optional callback of `ask_form()` that checks the form while it is
+  filled in, and may disable fields, prefill them and show a message.
+
+- `ask_matrix_form()`, `MatrixRequest` and `MatrixDimensions`
+  Ask a matrix form: a context setting question above a grid of cells,
+  whose number of rows and columns may vary within the bounds of the
+  request. The Textual and Tk bridges show the whole matrix at once; the
+  console bridge asks one cell at a time.
+
+- `AskLabelCell`, `AskTextCell`, `AskIntCell`, `AskFloatCell`,
+  `AskPathCell`, `AskYesNoCell`, `AskChoiceCell`, `AskMultiChoiceCell`,
+  `AskDateCell`, `AskTimeCell`, `AskDateTimeCell`, `AskDurationCell`
+  The cells a matrix form is built from, each input cell with a matching
+  `Answer...Cell`. Each `Ask...Field` derives from its `Ask...Cell`.
+
 - `WizardBack`, `WizardAbort`, `WizardCancelLevel`, `WizardNavigation`
   How a user asks to go back a step or to give up, without every question
   having to handle it.
 
 - `TableColumn`, `TableCell` and `ask_table()`
   Ask for a small table of values, with a fixed or variable number of rows.
+  The base `ask_table()` asks the table as a matrix form.
 
 - `textual_installed()` and `load_textual_bridge()`
   Ask whether the optional Textual bridge can be used, and get the class
@@ -130,10 +151,11 @@ rows = bridge.ask_int('Rows', min_value=1)
 ### Writing your own bridge
 
 A bridge of your own subclasses `WizardUiBridge` and implements the few
-asking methods. The modules `wizard_ui_bridge.bridge_helpers` and
-`wizard_ui_bridge.form_helpers` hold the helpers the bundled bridges use
-to interpret raw answers and to build form answers, so that a bridge of
-your own behaves the same way.
+asking methods. The modules `wizard_ui_bridge.bridge_helpers`,
+`wizard_ui_bridge.form_helpers` and `wizard_ui_bridge.matrix_helpers`
+hold the helpers the bundled bridges use to interpret raw answers and to
+build form and matrix answers, so that a bridge of your own behaves the
+same way.
 
 ### Source code repo history
 
@@ -161,8 +183,9 @@ Each deprecated use below still works and issues a `DeprecationWarning`.
 All of them will be removed in version 2.0.
 
 - **`partial_validator` of `ask_form()` and `ask_form_w_fake()`**, and its
-  type `PartialFormValidator`. Use `live_validator` with the type
-  `LiveFormValidator` instead. A live validator gets `None` as the changed
+  type `PartialFormValidator` (the type itself issues no warning). Use
+  `live_validator` with the type `LiveFormValidator` instead. A live
+  validator gets `None` as the changed
   row index when no row has changed yet, for instance when the form is
   first shown; a `partial_validator` gets `0` there instead. Passing both
   raises `TypeError`. A bridge that overrides `ask_form()` should accept
@@ -172,8 +195,8 @@ All of them will be removed in version 2.0.
   `partial_validator` to an `ask_form()` override that does not accept
   `live_validator`.
 - **A bridge ask method without the keyword-only `help_text`.** A typed ask
-  method, `ask_table()` or an `AskReader` of the table helpers that does not
-  accept `help_text` is called without it.
+  method, or an `AskReader` of the table helpers, that does not accept
+  `help_text` is called without it.
 - **A typed ask method without the keyword-only `start_value`.** Such a
   method is called with the start value as its default instead, and not
   nullable, so the user cannot empty the answer.
@@ -184,7 +207,7 @@ MIT
 
 ## Test summary
 
-- Test result: 2066 passed, 9 deselected in 63s (0:01:03)
+- Test result: 2066 passed, 9 deselected in 64s (0:01:04)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

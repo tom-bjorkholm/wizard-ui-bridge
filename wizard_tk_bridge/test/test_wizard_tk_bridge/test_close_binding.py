@@ -1,5 +1,5 @@
 #! /usr/local/bin/python3
-"""Tests for the shared Cmd-W close-window binding."""
+"""Tests for the shared close-window key binding."""
 
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
@@ -9,7 +9,7 @@ import tkinter as tk
 import pytest
 from wizard_tk_bridge.close_binding import bind_close, _close_events, \
     _perform_close
-from .gui_test_helpers import gui_root, press_close
+from .gui_test_helpers import close_event, gui_root, press_close
 
 
 @pytest.mark.parametrize('platform, events', [
@@ -61,7 +61,7 @@ def test_events(monkeypatch: pytest.MonkeyPatch, platform: str,
 
 @pytest.mark.focus_sensitive
 def test_default_destroys() -> None:
-    """Test Cmd-W destroys a window with the default close action."""
+    """Test the close key destroys a window by the default close action."""
     with gui_root() as root:
         win = tk.Toplevel(root)
         bind_close(win)
@@ -71,7 +71,7 @@ def test_default_destroys() -> None:
 
 @pytest.mark.focus_sensitive
 def test_custom_action() -> None:
-    """Test Cmd-W runs a custom action and leaves the window open."""
+    """Test the close key runs a custom action, leaving the window open."""
     with gui_root() as root:
         win = tk.Toplevel(root)
         calls: list[int] = []
@@ -93,7 +93,7 @@ def test_stops_propagation() -> None:
         win = tk.Toplevel(root)
         also: list[int] = []
         bind_close(win, lambda: None)
-        win.bind('<Command-w>', lambda _e: also.append(1), add=True)
+        win.bind(close_event(), lambda _e: also.append(1), add=True)
         press_close(win)
         assert not also
         win.destroy()

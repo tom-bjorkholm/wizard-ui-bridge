@@ -203,8 +203,8 @@ class _FormApp(_NavApp[list[AnswerField]]):
     given, runs when the form is shown, to disable rows and write
     prefills, and after each change to show advisory feedback as well.
     On submit the validator runs first, then each enabled field is
-    validated, so the returned answers are complete and a choice with no
-    default is always answered. The first field that fails gets the
+    validated, so the returned answers are complete and a choice that is
+    not nullable is always answered. The first field that fails gets the
     keyboard focus.
 
     A rejected field is named in the shared status line and its label is
@@ -421,7 +421,7 @@ class _FormApp(_NavApp[list[AnswerField]]):
     def _report(self, index: Optional[int], message: str) -> None:
         """Show a message, naming and marking the field it complains of.
 
-        A message given no field index, such as one from the partial
+        A message given no field index, such as one from the live
         validator, is about the whole form: it is shown unchanged and no
         field label is marked.
         """

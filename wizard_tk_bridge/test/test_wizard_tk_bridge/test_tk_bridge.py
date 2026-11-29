@@ -307,6 +307,7 @@ def test_ask_form_deprecated() -> None:
     calls: list[int] = []
 
     def old(_answers: AnswerFields, index: int) -> PartFormValidationResult:
+        """Record the row index given and accept the form."""
         calls.append(index)
         return PartFormValidationResult(True, '')
     with gui_root() as root:
@@ -323,6 +324,7 @@ def test_ask_form_both_raises() -> None:
     """Test giving both partial_validator and live_validator raises."""
     def rule(_answers: AnswerFields,
              _index: Optional[int]) -> PartFormValidationResult:
+        """Accept the form."""
         return PartFormValidationResult(True, '')
     with gui_root() as root:
         bridge = WizardUiBridgeTk(root)

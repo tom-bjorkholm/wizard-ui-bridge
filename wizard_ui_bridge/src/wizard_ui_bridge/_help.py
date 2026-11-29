@@ -3,10 +3,10 @@
 
 The typed ask methods, ask_table() and the AskReader of the table helpers
 gained a keyword-only help_text parameter after bridges outside this
-package were written. The code of this package calls them through
-help_kwargs(), which leaves the help text out, with a DeprecationWarning,
-for a method or reader that does not accept it yet, so an older bridge
-keeps working until it is updated.
+package were written. The code of this package calls the typed ask
+methods and the readers through help_kwargs(), which leaves the help
+text out, with a DeprecationWarning, for a method or reader that does
+not accept it yet, so an older bridge keeps working until it is updated.
 """
 
 # Copyright (c) 2026 Tom Björkholm

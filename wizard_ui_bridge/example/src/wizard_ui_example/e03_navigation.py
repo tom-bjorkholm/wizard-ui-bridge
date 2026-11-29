@@ -47,7 +47,7 @@ the ask method's default. The password is the one exception: a sensitive
 question cannot carry a default, so it is entered again on return.
 
 Cancelling and scripting
------------------------
+------------------------
 Tests force the console bridge and feed the navigation tokens (``:b``,
 ``:c``, ``:q``) through a redirected input stream, so the whole flow is
 fully scriptable.

@@ -25,7 +25,7 @@ ask_multi reject unknown items, and ask_path rejects a path of the wrong
 kind. The program does not loop for those.
 
 re_ask_reason: application-level checks
---------------------------------------
+---------------------------------------
 Some rules only the application knows. Here the output file should end with
 the extension that matches the chosen format. ask_path cannot know that
 rule, so ask_output_path() checks it and, when it fails, calls ask_path()
@@ -42,7 +42,7 @@ help text that explains the extension rule. The form fields of
 e05_ask_form.py carry a help text in the same way.
 
 Cancelling and scripting
------------------------
+------------------------
 Any ask method may raise a WizardNavigation request (``:b``, ``:c`` or
 ``:q`` on the console; ``:?`` asks for help and is no navigation
 request). This example treats any of them as "the user gave up" and stops.

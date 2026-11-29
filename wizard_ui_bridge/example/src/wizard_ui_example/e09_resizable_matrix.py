@@ -45,7 +45,7 @@ two layers:
 - The wizard must not trust a bridge to enforce anything, so after
   ask_matrix_form() returns, the whole matrix is verified again. When a
   problem is found the matrix is asked again with a re_ask_reason and with
-  the user's own answers as defaults, so no work is lost.
+  the user's own answers as start values, so no work is lost.
 
 The file existence rule is also given to each path cell
 (WizardPathKind.EXISTING_FILE), so a bridge can enforce it as early as it
@@ -162,9 +162,9 @@ def build_request(previous: Sequence[Contractor] = ()) -> MatrixRequest:
 
     Args:
         previous: The contractors from an earlier, rejected answer. Their
-                  values become the defaults of the cells, and the matrix
-                  starts in the shape the user left it in. Empty for the
-                  first question.
+                  values become the start values of the cells, and the
+                  matrix starts in the shape the user left it in. Empty
+                  for the first question.
     """
     return MatrixRequest(long_question=_MATRIX_QUESTION,
                          ask_cells=build_cells(previous),
@@ -179,10 +179,10 @@ def build_cells(previous: Sequence[Contractor]) -> list[list[AskCell]]:
 
     The matrix first shows only the part of these cells within the default
     dimensions. A row or column the user appends shows the cells already
-    given here at its position, so every cell can have its own default.
-    (A MatrixCellSpec may also be a function from CellPosition to AskCell,
-    or a smaller grid whose last row and column are repeated, but a full
-    grid is the easiest to read.)
+    given here at its position, so every cell can have its own start
+    value. (A MatrixCellSpec may also be a function from CellPosition to
+    AskCell, or a smaller grid whose last row and column are repeated, but
+    a full grid is the easiest to read.)
     """
     padding = [_EMPTY] * (_MAX_CONTRACTORS - len(previous))
     return [list(_HEADER)] + [_row_cells(contractor)
@@ -190,17 +190,17 @@ def build_cells(previous: Sequence[Contractor]) -> list[list[AskCell]]:
 
 
 def _row_cells(contractor: Contractor) -> list[AskCell]:
-    """Return the cells of one contractor row, with its values as defaults."""
+    """Return the cells of one contractor row, its values as start values."""
     padding = [None] * (_MAX_CONTRACTS - len(contractor.contracts))
     contracts = list(contractor.contracts) + padding
     cells: list[AskCell] = [
         AskTextCell(help_text='The name of the contractor.',
-                    default=contractor.name),
+                    start_value=contractor.name),
         # A date cell with nullable False (the default) must be filled in.
         AskDateCell(help_text='The first day of the contract.',
-                    default=contractor.start),
+                    start_value=contractor.start),
         AskDateCell(help_text='The last day of the contract.',
-                    default=contractor.end)]
+                    start_value=contractor.end)]
     return cells + [_contract_cell(index, path)
                     for index, path in enumerate(contracts)]
 
@@ -213,7 +213,7 @@ def _contract_cell(index: int, path: Optional[Path]) -> AskPathCell:
     are nullable, so an empty cell is answered with None.
     """
     options = PathAskOptions(kind=WizardPathKind.EXISTING_FILE,
-                             nullable=index > 0, default=path)
+                             nullable=index > 0, start_value=path)
     return AskPathCell(help_text='A signed contract file that exists.',
                        path_options=options)
 
@@ -325,8 +325,9 @@ def contractor_validator(answers: AnswerCells, changed: Optional[CellPosition]
                          ) -> PartMatrixValidationRes:
     """Give live feedback while the contractor matrix is edited.
 
-    ask_matrix_form() calls this after every change, passing the current
-    answers and the position of the cell that changed, or None when the
+    ask_matrix_form() calls this once when the matrix is first shown and
+    then after every change, passing the current answers and the position
+    of the cell that changed, or None when nothing has changed yet or the
     user appended or deleted a row or column. A start date can be made
     wrong by editing either date of the row, and a deleted row can remove
     the only wrong row, so this validator simply checks the whole matrix

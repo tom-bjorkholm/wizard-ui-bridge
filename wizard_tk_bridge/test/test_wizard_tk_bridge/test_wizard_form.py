@@ -437,6 +437,7 @@ def test_write_value_kinds() -> None:
 
     def rule(_answers: AnswerFields,
              _index: Optional[int]) -> PartFormValidationResult:
+        """Accept the form and prefill one value of each kind."""
         return PartFormValidationResult(True, '', (), prefills)
     with gui_root() as root:
         editor, _ = _build(root, _basic_fields(), rule)
@@ -522,7 +523,7 @@ def test_form_submit_disable() -> None:
 @pytest.mark.parametrize('validator', [None, _invalid])
 def test_form_invalid_focus(monkeypatch: pytest.MonkeyPatch,
                             validator: Optional[LiveFormValidator]) -> None:
-    """Test submit focuses the first invalid row, before the validator."""
+    """Test submit focuses the first invalid row ahead of the verdict."""
     focused = record_focus(monkeypatch)
     with gui_root() as root:
         fields: list[AskField] = [

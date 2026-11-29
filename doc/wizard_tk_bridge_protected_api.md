@@ -1,5 +1,6 @@
 # Table of Contents
 
+* [wizard\_tk\_bridge](#wizard_tk_bridge)
 * [wizard\_tk\_bridge.tk\_version](#wizard_tk_bridge.tk_version)
   * [bad\_tk\_version\_for\_os](#wizard_tk_bridge.tk_version.bad_tk_version_for_os)
   * [warn\_if\_bad\_tk\_version](#wizard_tk_bridge.tk_version.warn_if_bad_tk_version)
@@ -283,6 +284,18 @@
     * [\_navigate](#wizard_tk_bridge.wizard_window.WizardWindow._navigate)
     * [\_grab](#wizard_tk_bridge.wizard_window.WizardWindow._grab)
 
+<a id="wizard_tk_bridge"></a>
+
+# wizard\_tk\_bridge
+
+Public API for the wizard user interface Tk bridge.
+
+WizardUiBridgeTk is a WizardUiBridge that asks every question through
+real Tkinter widgets, in a window of its own or embedded in an area an
+application already built. See wizard_tk_bridge.tk_bridge for the three
+ways an application can show the wizard, and wizard_tk_bridge.tk_version
+for the check of a Tk too old for the operating system.
+
 <a id="wizard_tk_bridge.tk_version"></a>
 
 # wizard\_tk\_bridge.tk\_version
@@ -426,13 +439,14 @@ Without a widget, the pop-up builds and destroys a root of its own.
 
 Scroll commands and wheel and touchpad support for an area.
 
-A table that fits its area needs no scrollbar, and a scrollbar that is
-always shown wastes space and hints at hidden content that is not there.
-:func:`auto_hide` returns the scroll command for a scrolling widget: the
-command hides the scrollbar while the whole range is visible and shows it
-again once the widget grows past its area. It works for any widget that
-reports its position through an ``xscrollcommand`` or ``yscrollcommand``,
-so a wizard table's canvas and any other scrolling widget can share it.
+A form or matrix that fits its area needs no scrollbar, and a scrollbar
+that is always shown wastes space and hints at hidden content that is not
+there. :func:`auto_hide` returns the scroll command for a scrolling
+widget: the command hides the scrollbar while the whole range is visible
+and shows it again once the widget grows past its area. It works for any
+widget that reports its position through an ``xscrollcommand`` or
+``yscrollcommand``, so the canvas of a wizard form or matrix form and any
+other scrolling widget can share it.
 
 Tk binds the mouse wheel and, from Tk 9 on, the touchpad on each of its
 scrolling widgets, but binds neither on a canvas. A scrolling area built
@@ -986,11 +1000,11 @@ def value() -> Optional[PrefillValueType]
 
 Return the current answer value read from the input.
 
-An empty input gives the default, or None when there is no
-default. An input that fails its own check, such as text that is
-not a valid answer or too few chosen items, reads as not answered
-(see wizard_ui_bridge.form_helpers.unanswered_value()), and
-error() tells why.
+An empty input gives the default, None when nullable, or an empty
+string for text. An input that fails its own check, such as text
+that is not a valid answer or too few chosen items, reads as not
+answered (see wizard_ui_bridge.form_helpers.unanswered_value()),
+and error() tells why.
 
 <a id="wizard_tk_bridge.wizard_cell.CellInput.error"></a>
 
@@ -2017,13 +2031,13 @@ Write a picked date into the entry, keeping any typed time.
 
 A modal month calendar for the Tkinter date and date-time fields.
 
-A date field, and the date part of a date-time field, are shown in the
-Tkinter form as a text entry paired with a Pick button. Pressing that
-button, or typing the ``?`` token into the entry, opens this calendar.
-The user steps between months and years and clicks a day to return it;
-Cancel or closing the window returns nothing so the entry keeps its
-value. Days outside a field's inclusive bounds are shown disabled, so the
-calendar only offers acceptable dates.
+A date field, and the date part of a date-time field, are shown in a
+Tkinter form or matrix form as a text entry paired with a Pick button.
+Pressing that button, or typing the ``?`` token into the entry, opens
+this calendar. The user steps between months and years and clicks a day
+to return it; Cancel or closing the window returns nothing so the entry
+keeps its value. Days outside a field's inclusive bounds are shown
+disabled, so the calendar only offers acceptable dates.
 
 The calendar is event driven: a day or Cancel button calls the picked
 callback and destroys the window. No nested wait loop is entered, so the
@@ -2781,7 +2795,7 @@ typed or picked path is left to
 console and Textual bridges apply, so a graphical answer is accepted or
 rejected the same way. :class:`PathRow` bundles the entry and the Browse
 button, and is reused both by the standalone path question and by a path
-field inside a form.
+field or cell inside a form or matrix form.
 
 <a id="wizard_tk_bridge.wizard_path._is_dir_kind"></a>
 

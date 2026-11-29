@@ -2,7 +2,7 @@
 """Tests for the typed fields in the form helpers and prefills.
 
 This covers the starting answers, the prefill type checks, the prefilled
-default, and a console prefill seeding a typed field's offered default,
+start value, and a console prefill seeding a typed field's start value,
 for the float, date, time, date-time and duration fields.
 """
 
@@ -86,7 +86,7 @@ def test_prefill_typed_bad(field: AskField, value: object) -> None:
     (AskDateTimeField('W', None), datetime(2024, 5, 6, 9, 30)),
     (AskDurationField('L', None), timedelta(hours=2))])
 def test_prefilled_all(field: AskField, value: PrefillValueType) -> None:
-    """prefilled_field seeds every field kind's offered default."""
+    """prefilled_field seeds every field kind's start value."""
     assert initial_answer(prefilled_field(field, value)).value == value
 
 
@@ -120,7 +120,7 @@ def test_prefilled_date_range() -> None:
 
 
 def test_console_prefill_date() -> None:
-    """A validator prefill seeds a console date field's offered default."""
+    """A validator prefill seeds a console date field's start value."""
     fields: list[AskField] = [AskTextField('A', None),
                               AskDateField('D', None)]
 

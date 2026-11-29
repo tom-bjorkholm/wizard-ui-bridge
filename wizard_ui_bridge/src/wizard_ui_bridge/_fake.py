@@ -16,8 +16,8 @@ while its validator objects, so when an enabled faked field comes back
 with text that cannot be converted, the form is asked again, every field
 starting with the answer just given and the parse error as the reason.
 The parsing, formatting and range messages are shared with the console
-and Textual forms through the wizard_ui_bridge._parse module, so the
-faked fields accept exactly the same text.
+and Textual forms and matrix forms through the wizard_ui_bridge._parse
+module, so the faked fields accept exactly the same text.
 
 The bridge's ask_form() gets the validator as live_validator, or, with a
 DeprecationWarning, as partial_validator when it was written before
