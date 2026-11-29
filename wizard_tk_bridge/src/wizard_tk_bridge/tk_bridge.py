@@ -48,6 +48,7 @@ from wizard_ui_bridge.arg_types import check_nullable, check_choice_args, \
 from wizard_ui_bridge.bridge_helpers import check_text_args
 from wizard_ui_bridge.matrix_cell_defs import check_bounds
 from wizard_tk_bridge._no_text_io import NoTextIO
+from wizard_tk_bridge.tk_version import warn_if_bad_tk_version
 from wizard_tk_bridge.wizard_form import handles_field
 from wizard_tk_bridge.wizard_window import WizardWindow
 
@@ -64,6 +65,9 @@ class WizardUiBridgeTk(WizardUiBridge):
                  area: Optional[tk.Misc] = None, modal: bool = True,
                  log: Optional[TextIO] = None) -> None:
         """Store where and how to show the wizard, and the optional log.
+
+        A Tk too old for the operating system is reported to the user,
+        once per process; see tk_version.warn_if_bad_tk_version().
 
         Args:
             parent: The widget the wizard's own new window is shown over.
@@ -90,6 +94,7 @@ class WizardUiBridgeTk(WizardUiBridge):
         self._modal = modal
         self._log = log
         self._window: Optional[WizardWindow] = None
+        warn_if_bad_tk_version(parent if area is None else area)
 
     # pylint: disable-next=too-many-arguments
     def ask_text(self, question: str, re_ask_reason: Optional[str] = None,

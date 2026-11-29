@@ -153,6 +153,50 @@ A graphical interface has no console to write side notes to, so
 Pass `WizardUiBridgeTk(log=stream)` to send those diagnostics somewhere
 real, such as an open log file.
 
+## A Tk too old for macOS 27
+
+macOS 27 changed a behaviour in a way that makes Tk older than 9.0.5
+hang in in some user interaction. Tk comes with Python, so the
+cure is to install a newer Python.
+
+Constructing a `WizardUiBridgeTk` checks this, and the first time in a
+process it finds a too old Tk it warns the user: first on stderr, since
+a Tk that may hang cannot be trusted to show the warning, and then in a
+pop-up window. The wizard then continues.
+
+Any program using Tkinter can do the same through two functions:
+
+| Function | What it does |
+| -------- | ------------ |
+| `bad_tk_version_for_os(widget=None)` | Returns whether the Tk in use is too old for the operating system. Always `False` on other systems than macOS 27 and later. |
+| `warn_if_bad_tk_version(widget=None, *, pop_up=True)` | Warns the user as above, once per process, and returns the same answer. |
+
+Give any widget the program already has: reading the exact Tk version
+needs Tk loaded, so without a widget a root is built and destroyed for
+the check.
+
+A test suite can skip a test known to hang on a too old Tk by marking it
+`@pytest.mark.hangs_on_old_tk`, after hooking up
+`wizard_tk_bridge.old_tk_pytest` in its `conftest.py`:
+
+```python
+import pytest
+from wizard_tk_bridge.old_tk_pytest import register_old_tk, skip_on_old_tk
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Register the hangs_on_old_tk marker."""
+    register_old_tk(config)
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a test marked hangs_on_old_tk when Tk is too old for the OS."""
+    skip_on_old_tk(item)
+```
+
+`skip_on_old_tk()` also writes the warning to stderr only, so the pop-up
+of a `WizardUiBridgeTk` built by a test does not block the test run.
+
 ## Relation to wizard-ui-bridge
 
 `wizard-tk-bridge` and `wizard-ui-bridge` are built from the same
@@ -175,7 +219,7 @@ MIT
 
 ## Test summary
 
-- Test result: 2037 passed, 9 deselected in 65s (0:01:05)
+- Test result: 2066 passed, 9 deselected in 63s (0:01:03)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

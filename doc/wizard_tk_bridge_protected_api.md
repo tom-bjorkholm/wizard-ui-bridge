@@ -1,5 +1,14 @@
 # Table of Contents
 
+* [wizard\_tk\_bridge.tk\_version](#wizard_tk_bridge.tk_version)
+  * [bad\_tk\_version\_for\_os](#wizard_tk_bridge.tk_version.bad_tk_version_for_os)
+  * [warn\_if\_bad\_tk\_version](#wizard_tk_bridge.tk_version.warn_if_bad_tk_version)
+  * [\_old\_tk\_level](#wizard_tk_bridge.tk_version._old_tk_level)
+  * [\_is\_macos\_27\_or\_later](#wizard_tk_bridge.tk_version._is_macos_27_or_later)
+  * [\_tk\_patch\_level](#wizard_tk_bridge.tk_version._tk_patch_level)
+  * [\_numbers](#wizard_tk_bridge.tk_version._numbers)
+  * [\_old\_tk\_message](#wizard_tk_bridge.tk_version._old_tk_message)
+  * [\_report\_old\_tk](#wizard_tk_bridge.tk_version._report_old_tk)
 * [wizard\_tk\_bridge.auto\_scroll](#wizard_tk_bridge.auto_scroll)
   * [auto\_hide](#wizard_tk_bridge.auto_scroll.auto_hide)
   * [bind\_wheel](#wizard_tk_bridge.auto_scroll.bind_wheel)
@@ -25,6 +34,10 @@
     * [truncate](#wizard_tk_bridge._no_text_io.NoTextIO.truncate)
     * [\_\_enter\_\_](#wizard_tk_bridge._no_text_io.NoTextIO.__enter__)
     * [\_\_exit\_\_](#wizard_tk_bridge._no_text_io.NoTextIO.__exit__)
+* [wizard\_tk\_bridge.old\_tk\_pytest](#wizard_tk_bridge.old_tk_pytest)
+  * [register\_old\_tk](#wizard_tk_bridge.old_tk_pytest.register_old_tk)
+  * [skip\_on\_old\_tk](#wizard_tk_bridge.old_tk_pytest.skip_on_old_tk)
+  * [\_old\_tk](#wizard_tk_bridge.old_tk_pytest._old_tk)
 * [wizard\_tk\_bridge.wizard\_cell](#wizard_tk_bridge.wizard_cell)
   * [int\_answer](#wizard_tk_bridge.wizard_cell.int_answer)
   * [\_inside](#wizard_tk_bridge.wizard_cell._inside)
@@ -269,6 +282,143 @@
     * [\_cancel](#wizard_tk_bridge.wizard_window.WizardWindow._cancel)
     * [\_navigate](#wizard_tk_bridge.wizard_window.WizardWindow._navigate)
     * [\_grab](#wizard_tk_bridge.wizard_window.WizardWindow._grab)
+
+<a id="wizard_tk_bridge.tk_version"></a>
+
+# wizard\_tk\_bridge.tk\_version
+
+Detect a Tk too old for the operating system, and warn the user.
+
+macOS 27 changed a behaviour in a way that makes Tk older than 9.0.5
+hang in menus and in some button presses. Tk comes with the Python
+installation, so the cure is to install a newer Python.
+
+bad_tk_version_for_os() tells whether the Tk in use is too old for the
+operating system, and warn_if_bad_tk_version() tells the user so, once
+per process. WizardUiBridgeTk calls warn_if_bad_tk_version() when it is
+constructed, and any other program using Tkinter can call either.
+
+<a id="wizard_tk_bridge.tk_version.bad_tk_version_for_os"></a>
+
+#### bad\_tk\_version\_for\_os
+
+```python
+def bad_tk_version_for_os(widget: Optional[tk.Misc] = None) -> bool
+```
+
+Return whether the Tk in use is too old for the operating system.
+
+Only macOS 27 and later needs a minimum Tk version, 9.0.5. On any
+other system this returns False without loading Tk.
+
+The exact Tk version is only known once Tk is loaded, so give any
+widget when the program already has one. Without a widget a root is
+built and destroyed to read the version. Tk on macOS remembers the
+first root of a process even after it is destroyed, so a program
+that builds a root of its own afterwards should give a widget
+instead. When no display can be opened, Tk shows no window that
+could hang, and False is returned.
+
+**Arguments**:
+
+- `widget` - Any widget of the Tk to check, or None.
+
+<a id="wizard_tk_bridge.tk_version.warn_if_bad_tk_version"></a>
+
+#### warn\_if\_bad\_tk\_version
+
+```python
+def warn_if_bad_tk_version(widget: Optional[tk.Misc] = None,
+                           *,
+                           pop_up: bool = True) -> bool
+```
+
+Warn the user, once per process, when Tk is too old for the system.
+
+The warning goes to stderr first, since a Tk that may hang cannot be
+trusted to show it, and then, when pop_up is True, to a warning
+pop-up over widget. Later calls only return the answer. A test suite
+passes pop_up=False so the warning cannot block its tests.
+
+**Arguments**:
+
+- `widget` - Any widget of the Tk to check, also the parent of the
+  pop-up, or None; see bad_tk_version_for_os().
+- `pop_up` - Whether to show the warning in a pop-up after stderr.
+
+**Returns**:
+
+  Whether the Tk in use is too old for the operating system.
+
+<a id="wizard_tk_bridge.tk_version._old_tk_level"></a>
+
+#### \_old\_tk\_level
+
+```python
+def _old_tk_level(widget: Optional[tk.Misc]) -> Optional[str]
+```
+
+Return the Tk patch level if too old for the system, else None.
+
+<a id="wizard_tk_bridge.tk_version._is_macos_27_or_later"></a>
+
+#### \_is\_macos\_27\_or\_later
+
+```python
+def _is_macos_27_or_later() -> bool
+```
+
+Return whether this is macOS 27 or later.
+
+The Darwin kernel version is used rather than platform.mac_ver(),
+since macOS tells a program built with an older SDK an older
+compatibility version of itself, but never fakes the kernel version.
+
+<a id="wizard_tk_bridge.tk_version._tk_patch_level"></a>
+
+#### \_tk\_patch\_level
+
+```python
+def _tk_patch_level(widget: Optional[tk.Misc]) -> str
+```
+
+Return the Tk patch level of widget, or of a temporary root.
+
+<a id="wizard_tk_bridge.tk_version._numbers"></a>
+
+#### \_numbers
+
+```python
+def _numbers(version: str) -> tuple[int, ...]
+```
+
+Return the numbers of a version, so that '9.0b3' gives (9, 0, 3).
+
+A beta release of 9.0 thus compares as older than 9.0.5, as it is,
+and a version with no numbers at all as older than any other.
+
+<a id="wizard_tk_bridge.tk_version._old_tk_message"></a>
+
+#### \_old\_tk\_message
+
+```python
+def _old_tk_message(level: str) -> str
+```
+
+Return the warning to the user about Tk of that patch level.
+
+<a id="wizard_tk_bridge.tk_version._report_old_tk"></a>
+
+#### \_report\_old\_tk
+
+```python
+def _report_old_tk(message: str, widget: Optional[tk.Misc],
+                   pop_up: bool) -> None
+```
+
+Write message to stderr, and then show it in a pop-up if asked.
+
+Without a widget, the pop-up builds and destroys a root of its own.
 
 <a id="wizard_tk_bridge.auto_scroll"></a>
 
@@ -622,6 +772,59 @@ def __exit__(exc_type: Optional[type[BaseException]],
 Exit the NoTextIO object.
 
 This method does nothing.
+
+<a id="wizard_tk_bridge.old_tk_pytest"></a>
+
+# wizard\_tk\_bridge.old\_tk\_pytest
+
+Pytest support for skipping tests that hang on a too old Tk.
+
+A test known to hang on a Tk too old for the operating system (see
+wizard_tk_bridge.tk_version) is marked ``@pytest.mark.hangs_on_old_tk``,
+and is then skipped there. A conftest.py gets this support by calling
+register_old_tk() from its pytest_configure() and skip_on_old_tk() from
+its pytest_runtest_setup().
+
+This module imports pytest, so only a test suite imports it, and it is
+not part of the package's public names in wizard_tk_bridge.
+
+<a id="wizard_tk_bridge.old_tk_pytest.register_old_tk"></a>
+
+#### register\_old\_tk
+
+```python
+def register_old_tk(config: pytest.Config) -> None
+```
+
+Register the hangs_on_old_tk marker; call from pytest_configure.
+
+<a id="wizard_tk_bridge.old_tk_pytest.skip_on_old_tk"></a>
+
+#### skip\_on\_old\_tk
+
+```python
+def skip_on_old_tk(item: pytest.Item) -> None
+```
+
+Skip a test marked hangs_on_old_tk when Tk is too old for the OS.
+
+Call it from pytest_runtest_setup(). Its first call also gives the
+once-per-process warning about a too old Tk, on stderr only, so no
+WizardUiBridgeTk built by a later test blocks the run with a pop-up.
+
+<a id="wizard_tk_bridge.old_tk_pytest._old_tk"></a>
+
+#### \_old\_tk
+
+```python
+@cache
+def _old_tk() -> bool
+```
+
+Return whether Tk is too old for the OS, warning on stderr once.
+
+The answer is kept, since without a widget every check on macOS 27
+builds and destroys a root of its own.
 
 <a id="wizard_tk_bridge.wizard_cell"></a>
 
@@ -2339,6 +2542,9 @@ def __init__(parent: Optional[tk.Misc] = None,
 ```
 
 Store where and how to show the wizard, and the optional log.
+
+A Tk too old for the operating system is reported to the user,
+once per process; see tk_version.warn_if_bad_tk_version().
 
 **Arguments**:
 

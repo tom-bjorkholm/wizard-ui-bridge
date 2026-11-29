@@ -17,6 +17,8 @@ import sys
 import tkinter as tk
 from typing import Any, Optional
 import pytest
+from wizard_tk_bridge import bad_tk_version_for_os
+from wizard_tk_bridge.old_tk_pytest import register_old_tk, skip_on_old_tk
 
 SHOWN_WINDOW_MARKERS = ('focus_sensitive', 'visible_window')
 NO_RESTORE_KEY = b'ApplePersistenceIgnoreState'
@@ -28,7 +30,7 @@ def tk_description() -> str:
 
     The exact Tk version and the windowing system are only known once
     Tk has opened a display, so without one only its major and minor
-    version are told.
+    version are told. A Tk too old for the operating system is told so.
     """
     try:
         root = tk.Tk()
@@ -37,8 +39,9 @@ def tk_description() -> str:
     root.withdraw()
     patch_level = root.getvar('tk_patchLevel')
     system = root.call('tk', 'windowingsystem')
+    too_old = ', too old for this OS' if bad_tk_version_for_os(root) else ''
     root.destroy()
-    return f'Tk {patch_level}, windowing system {system}'
+    return f'Tk {patch_level}{too_old}, windowing system {system}'
 
 
 def pytest_report_header() -> str:
@@ -151,6 +154,9 @@ def _hold_first_interpreter() -> None:
 def pytest_configure(config: pytest.Config) -> None:
     """Register custom markers and hold the first Tcl interpreter.
 
+    The hangs_on_old_tk marker skips a test known to hang on a Tk too old
+    for the operating system; see wizard_tk_bridge.old_tk_pytest.
+
     The interpreter is taken here, and not in a fixture, because every
     test of every Tk test package has to find it already taken; pytest
     runs this hook before it runs any test.
@@ -163,7 +169,13 @@ def pytest_configure(config: pytest.Config) -> None:
         'markers',
         'visible_window: test needs its window really shown on the '
         'screen, so its windows are not kept hidden')
+    register_old_tk(config)
     _hold_first_interpreter()
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a test marked hangs_on_old_tk when Tk is too old for the OS."""
+    skip_on_old_tk(item)
 
 
 @pytest.fixture(scope='session')

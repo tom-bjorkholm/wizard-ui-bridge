@@ -40,6 +40,8 @@ def test_standalone_owns_root(monkeypatch: pytest.MonkeyPatch) -> None:
 
     root = _Root()
     monkeypatch.setattr('wizard_tk_bridge.tk_bridge.tk.Tk', lambda: root)
+    monkeypatch.setattr('wizard_tk_bridge.tk_bridge.warn_if_bad_tk_version',
+                        lambda widget: False)
     bridge = WizardUiBridgeTk()
     assert root.withdrawn
     bridge.close()
