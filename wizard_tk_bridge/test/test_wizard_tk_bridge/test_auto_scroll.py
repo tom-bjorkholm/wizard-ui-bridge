@@ -237,6 +237,7 @@ def test_own_wheel_list() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_own_wheel_sideways() -> None:
     """Test a list showing whole item texts leaves the sideways wheel.
 
@@ -273,6 +274,7 @@ def test_own_wheel_label() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_wheel_scrolls() -> None:
     """Test a wheel event over the content scrolls the area and back.
 
@@ -295,6 +297,7 @@ def test_wheel_scrolls() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_wheel_from_outside() -> None:
     """Test the pointer decides when the event reached another widget.
 
@@ -320,6 +323,7 @@ def test_wheel_from_outside() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_wheel_over_combobox() -> None:
     """Test the area holds still under the wheel over a combobox.
 
@@ -355,6 +359,7 @@ def test_touchpad_steps(sideways: int, downward: int) -> None:
 
 @TOUCHPAD_ONLY
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_touchpad_scrolls() -> None:
     """Test a gesture over the content scrolls the area and back."""
     with gui_root() as root:
@@ -372,6 +377,7 @@ def test_touchpad_scrolls() -> None:
 
 @TOUCHPAD_ONLY
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_touchpad_both_ways() -> None:
     """Test one sideways-and-down gesture moves the area both ways."""
     with gui_root() as root:
@@ -387,6 +393,7 @@ def test_touchpad_both_ways() -> None:
 
 @TOUCHPAD_ONLY
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_touchpad_as_text() -> None:
     """Test the area answers a gesture the way Tk's own text does.
 
@@ -413,6 +420,7 @@ def test_touchpad_as_text() -> None:
 
 @TOUCHPAD_ONLY
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_touch_combobox() -> None:
     """Test the area holds still under a gesture over a combobox."""
     with gui_root() as root:

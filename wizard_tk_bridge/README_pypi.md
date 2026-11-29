@@ -38,7 +38,7 @@ This package is probably not the right one when:
 ## Installation
 
 `wizard-tk-bridge` requires Python 3.12 or newer, and the standard
-library module `tkinter`. 
+library module `tkinter`.
 
 ```sh
 pip install --upgrade wizard-tk-bridge
@@ -156,8 +156,9 @@ real, such as an open log file.
 ## A Tk too old for macOS 27
 
 macOS 27 changed a behaviour in a way that makes Tk older than 9.0.5
-hang in some user interaction. Tk comes with Python, so the
-cure is to install a newer Python.
+randomly hang in some user interaction, and sometimes when it first
+shows a window after the computer has started. Tk comes with Python,
+so the cure is to install a newer Python.
 
 Constructing a `WizardUiBridgeTk` checks this, and the first time in a
 process it finds a too old Tk it warns the user: first on stderr, since

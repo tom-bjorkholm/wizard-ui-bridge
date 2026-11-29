@@ -270,6 +270,7 @@ def test_area_no_toplevel() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_area_modal_off() -> None:
     """Test an embedded, non-modal wizard never grabs the area's window.
 
@@ -287,6 +288,7 @@ def test_area_modal_off() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_area_modal_on_grabs() -> None:
     """Test an embedded, modal wizard grabs the area's own top-level.
 
@@ -306,6 +308,7 @@ def test_area_modal_on_grabs() -> None:
 
 
 @pytest.mark.visible_window
+@pytest.mark.hangs_on_old_tk
 def test_parent_modal_off() -> None:
     """Test a non-modal own window never grabs its parent.
 

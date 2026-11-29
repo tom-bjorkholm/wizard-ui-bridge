@@ -2,8 +2,10 @@
 """Detect a Tk too old for the operating system, and warn the user.
 
 macOS 27 changed a behaviour in a way that makes Tk older than 9.0.5
-hang in menus and in some button presses. Tk comes with the Python
-installation, so the cure is to install a newer Python.
+randomly hang in menus and in some button presses, and somtimes in
+update() when it first shows a window after the computer has started.
+Tk comes with the Python installation, so the cure is to install a
+newer Python.
 
 bad_tk_version_for_os() tells whether the Tk in use is too old for the
 operating system, and warn_if_bad_tk_version() tells the user so, once
