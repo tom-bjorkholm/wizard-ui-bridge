@@ -19,12 +19,13 @@ from .gui_test_helpers import gui_root
 
 def test_start_loc_seed() -> None:
     """Test the initial directory and file come from the seed text."""
-    assert _start_location('/a/b/c.csv', None) == ('/a/b', 'c.csv')
+    assert _start_location('/a/b/c.csv', None) == \
+        (str(Path('/a/b')), 'c.csv')
 
 
 def test_start_loc_default() -> None:
     """Test the default path seeds the location when no text is given."""
-    assert _start_location('', Path('/a/b')) == ('/a', 'b')
+    assert _start_location('', Path('/a/b')) == (str(Path('/a')), 'b')
 
 
 def test_start_loc_empty() -> None:

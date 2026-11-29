@@ -165,7 +165,7 @@ def test_path_default(typed: str) -> None:
         seen: list[str] = []
         PromptDriver(root, window, [lambda: _seen_answer(window, seen, typed)])
         assert window.ask_path('File?', options, None) == options.default
-        assert seen == ['given/name.txt']
+        assert seen == [str(options.default)]
 
 
 def test_path_re_ask_keeps(tmp_path: Path) -> None:
