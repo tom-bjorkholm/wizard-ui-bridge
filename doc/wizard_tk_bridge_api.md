@@ -152,7 +152,7 @@ for the check of a Tk too old for the operating system.
 Detect a Tk too old for the operating system, and warn the user.
 
 macOS 27 changed a behaviour in a way that makes Tk older than 9.0.5
-randomly hang in menus and in some button presses, and somtimes in
+randomly hang in menus and in some button presses, and sometimes in
 update() when it first shows a window after the computer has started.
 Tk comes with the Python installation, so the cure is to install a
 newer Python.
