@@ -320,7 +320,7 @@ better editor and no string parsing leaks into the application:
 | `AskDateField` | `date` | `YYYY-MM-DD`; the Textual bridge opens a calendar |
 | `AskTimeField` | `time` | `HH:MM` or `HH:MM:SS` |
 | `AskDateTimeField` | `datetime` | `YYYY-MM-DD HH:MM:SS`; calendar for the date part |
-| `AskDurationField` | `timedelta` | `<days> d HH:MM:SS`, or a number of seconds |
+| `AskDurationField` | `timedelta` | the ways its `DurationStyle` accepts, such as `1 w 2 d`, `3 d 5 h`, `5.5 h`, `05:30:00` or a number of seconds |
 
 Each typed field takes the same `short_question`, `help_text`, `nullable` and
 `default` as the other fields, and the date-like and numeric fields also take
@@ -328,6 +328,41 @@ inclusive `min_value` and `max_value` bounds. `e06_typed_form.py` asks a small
 event-scheduling form that uses every typed field. On the plain console bridge
 each field is still asked as text and parsed, so the same program stays
 scriptable even though it shows a calendar in a real terminal.
+
+### Choosing how a duration is written
+
+One length of time can be written in several ways, and which way is clear
+depends on what it means. Hours worked on a task read well as `24:00:00` but
+mislead as `1 d`, which suggests one working day; the time until a course ends
+reads well as `1 w` but misleads as `168:00:00`. So a duration field takes a
+`duration_style`, a `DurationStyle` with five attributes:
+
+| Attribute | Meaning | Default |
+| --------- | ------- | ------- |
+| `accepted` | the `DurationFormat`s the user may type: `SECONDS` (`90`), `HOURS` (`5.5 h`), `CLOCK` (`4999:15:16`), `DAYS` (`3 d 5 h`), `WEEKS` (`1 w 2 d`) | all five |
+| `preferred` | the format values are shown in, such as the default and the bounds in an error | `DAYS` |
+| `rewritten` | the accepted formats the Textual and Tk bridges rewrite into the preferred format when the user leaves the field | none |
+| `short_forms` | whether zero parts may be left out, as in `2 d` instead of `2 d 00:00:00` | `True` |
+| `normalized` | whether the leading part must stay within its normal range when a larger unit is accepted, so that `8 d` must be written `1 w 1 d` | `False` |
+
+Text in a format that is not accepted is rejected with a message that suggests
+the same value written the preferred way. `e06_typed_form.py` accepts days,
+hours and clocks for the event length, shows days, and rewrites a typed clock,
+so `30:00:00` becomes `1 d 6 h` when the user leaves the field:
+
+```python
+_EVENT_LENGTH = DurationStyle(
+    accepted=frozenset({DurationFormat.DAYS, DurationFormat.HOURS,
+                        DurationFormat.CLOCK}),
+    preferred=DurationFormat.DAYS, rewritten=frozenset({DurationFormat.CLOCK}))
+AskDurationField(short_question='Duration', help_text='How long the event lasts.',
+                 default=timedelta(hours=1), duration_style=_EVENT_LENGTH)
+```
+
+The functions of `wizard_ui_bridge.duration_style` (`parse_duration()`,
+`format_duration()`, `duration_hint()` and `rewrite_duration()`) read and
+write durations exactly as the bridges do, for a bridge or a program of
+your own.
 
 ### Prefilling a field from others
 

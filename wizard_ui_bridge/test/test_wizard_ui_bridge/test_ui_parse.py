@@ -1,10 +1,12 @@
 #! /usr/bin/env python3
 """Tests for parsing and formatting the typed form field values.
 
-This covers the float, date, time, date-time and duration text parsers,
-the duration formatter, the range messages, the resolve/read helpers used
-by the forms and matrix forms, the faked text field, and the bounds
-validation the typed field dataclasses perform when they are built.
+This covers the float, date, time and date-time text parsers, the range
+messages, the resolve/read helpers used by the forms and matrix forms,
+the faked text field, and the bounds validation the typed field
+dataclasses perform when they are built. The duration grammar itself is
+tested with the public module in test_ui_duration_style.py; here a
+duration cell is checked to read and write through its style.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -19,14 +21,17 @@ from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
     AskTimeField, AskDateTimeField, AskDurationField, AnswerFloatField, \
     AnswerDateField, AnswerTimeField, AnswerDateTimeField, \
     AnswerDurationField, AskCell, AskFloatCell, \
-    AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell
+    AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell, \
+    DurationFormat, DurationStyle
 from wizard_ui_bridge._parse import parse_float, parse_date, \
-    parse_time, parse_datetime, parse_duration, format_duration, \
-    format_new_value, ordered_range_error, resolve_new, value_from_text, \
-    error_from_text, fake_field, new_answer, ask_typed, field_hint, \
-    FLOAT_HINT, DATE_HINT
+    parse_time, parse_datetime, format_new_value, ordered_range_error, \
+    resolve_new, value_from_text, error_from_text, fake_field, new_answer, \
+    ask_typed, field_hint, FLOAT_HINT, DATE_HINT
 
 _PLUS_TWO = timezone(timedelta(hours=2))
+_CLOCK = DurationStyle(accepted=frozenset({DurationFormat.CLOCK}),
+                       preferred=DurationFormat.CLOCK,
+                       rewritten=frozenset({DurationFormat.CLOCK}))
 
 
 @pytest.mark.parametrize('text, expected', [
@@ -62,33 +67,6 @@ def test_parse_datetime(text: str, expected: Optional[datetime]) -> None:
     assert parse_datetime(text) == expected
 
 
-@pytest.mark.parametrize('text, expected', [
-    ('2 d 03:30:00', timedelta(days=2, hours=3, minutes=30)),
-    ('03:30:00', timedelta(hours=3, minutes=30)),
-    ('0 d 00:01:30', timedelta(minutes=1, seconds=30)),
-    ('00:90:00', timedelta(minutes=90)),
-    ('90', timedelta(seconds=90)),
-    ('00:00:01.5', timedelta(seconds=1, milliseconds=500)),
-    ('1.5', timedelta(seconds=1, milliseconds=500)),
-    ('-5', None), ('1:2', None), ('x', None), ('', None),
-    ('1e20', None),
-    ('999999999999999 d 00:00:00', None),
-    ('9' * 5000 + ' d 00:00:00', None), ('9' * 5000 + ':00:00', None)])
-def test_parse_duration(text: str, expected: Optional[timedelta]) -> None:
-    """parse_duration reads clock text and bare seconds, else None."""
-    assert parse_duration(text) == expected
-
-
-@pytest.mark.parametrize('value, expected', [
-    (timedelta(days=2, hours=3, minutes=30), '2 d 03:30:00'),
-    (timedelta(), '0 d 00:00:00'),
-    (timedelta(seconds=1, milliseconds=500), '0 d 00:00:01.5'),
-    (timedelta(hours=1), '0 d 01:00:00')])
-def test_format_duration(value: timedelta, expected: str) -> None:
-    """format_duration shows days, a clock part and any fraction."""
-    assert format_duration(value) == expected
-
-
 @pytest.mark.parametrize('cell, value', [
     (AskFloatCell(None), 1e20), (AskFloatCell(None), -0.1),
     (AskDateCell(None), date(1, 1, 1)),
@@ -103,27 +81,38 @@ def test_format_duration(value: timedelta, expected: str) -> None:
     (AskDurationCell(None), timedelta.max)])
 def test_round_trip(cell: AskCell, value: object) -> None:
     """A typed value formatted as text reads back as the same value."""
-    assert resolve_new(cell, format_new_value(value)) == (value, None)
+    assert resolve_new(cell, format_new_value(cell, value)) == (value, None)
 
 
-@pytest.mark.parametrize('value, expected', [
-    (3.5, '3.5'), (date(2024, 1, 2), '2024-01-02'),
-    (time(9, 5), '09:05:00'), (timedelta(hours=1), '0 d 01:00:00')])
-def test_format_new_value(value: object, expected: str) -> None:
-    """format_new_value renders each typed value as round-trip text."""
-    assert format_new_value(value) == expected
+@pytest.mark.parametrize('cell, value, expected', [
+    (AskFloatCell(None), 3.5, '3.5'),
+    (AskDateCell(None), date(2024, 1, 2), '2024-01-02'),
+    (AskTimeCell(None), time(9, 5), '09:05:00'),
+    (AskDurationCell(None), timedelta(hours=1), '1 h'),
+    (AskDurationCell(None, duration_style=_CLOCK), timedelta(days=1),
+     '24:00:00')])
+def test_format_new_value(cell: AskCell, value: object, expected: str) -> None:
+    """format_new_value renders each typed value as round-trip text.
+
+    A duration is written in the preferred way of the cell's style.
+    """
+    assert format_new_value(cell, value) == expected
 
 
-@pytest.mark.parametrize('low, high, expected', [
-    (0.0, 10.0, 'between 0.0 and 10.0'), (None, 5.0, 'at most 5.0'),
-    (1.0, None, 'at least 1.0'),
-    (date(2024, 1, 1), date(2024, 2, 1), 'between 2024-01-01 and 2024-02-01'),
-    (None, time(17), 'at most 17:00:00'),
-    (timedelta(minutes=1), None, 'at least 0 d 00:01:00')])
-def test_ordered_range_error(low: Optional[object], high: Optional[object],
-                             expected: str) -> None:
-    """ordered_range_error names the present bounds."""
-    assert expected in ordered_range_error(low, high)
+@pytest.mark.parametrize('cell, low, high, expected', [
+    (AskFloatCell(None), 0.0, 10.0, 'between 0.0 and 10.0'),
+    (AskFloatCell(None), None, 5.0, 'at most 5.0'),
+    (AskFloatCell(None), 1.0, None, 'at least 1.0'),
+    (AskDateCell(None), date(2024, 1, 1), date(2024, 2, 1),
+     'between 2024-01-01 and 2024-02-01'),
+    (AskTimeCell(None), None, time(17), 'at most 17:00:00'),
+    (AskDurationCell(None), timedelta(minutes=1), None, 'at least 00:01:00'),
+    (AskDurationCell(None, duration_style=_CLOCK), None, timedelta(days=2),
+     'at most 48:00:00')])
+def test_ordered_range_error(cell: AskCell, low: Optional[object],
+                             high: Optional[object], expected: str) -> None:
+    """ordered_range_error names the present bounds as the cell writes them."""
+    assert expected in ordered_range_error(cell, low, high)
 
 
 def test_resolve_new_ok() -> None:
@@ -175,7 +164,7 @@ def test_fake_field() -> None:
     faked = fake_field(field)
     assert faked.short_question == 'For'
     assert faked.help_text is not None and 'How long' in faked.help_text
-    assert faked.default == '0 d 01:00:00'
+    assert faked.default == '1 h'
 
 
 def test_fake_field_nullable() -> None:
@@ -226,14 +215,14 @@ def test_ask_typed_reask() -> None:
     """ask_typed re-asks until the entered text parses in range."""
     field = AskFloatField('R', None, min_value=0.0, max_value=10.0)
     reader = _reader(['abc', '99', '3.5'])
-    assert ask_typed(reader, 'R', field, parse_float, FLOAT_HINT) == 3.5
+    assert ask_typed(reader, 'R', field) == 3.5
 
 
 def test_ask_typed_nullable() -> None:
     """ask_typed returns None for an empty nullable answer."""
     field = AskFloatField('R', None, nullable=True)
     reader = _reader([None])
-    assert ask_typed(reader, 'R', field, parse_float, FLOAT_HINT) is None
+    assert ask_typed(reader, 'R', field) is None
 
 
 @pytest.mark.parametrize('field_class, low, high', [
@@ -318,7 +307,7 @@ def test_single_value_range(cell_class: type, value: object, inside: str,
     cell = cell_class(None, min_value=value, max_value=value)
     assert resolve_new(cell, inside) == (value, None)
     assert resolve_new(cell, outside) == (
-        None, ordered_range_error(value, value))
+        None, ordered_range_error(cell, value, value))
 
 
 @pytest.mark.parametrize('text, expected', [
@@ -372,7 +361,7 @@ def test_ask_typed_zone() -> None:
     """ask_typed re-asks a time unlike its bounds until one is alike."""
     field = AskTimeField('T', None, max_value=time(17))
     reader = _reader(['12:00Z', '12:00'])
-    assert ask_typed(reader, 'T', field, parse_time, 'a time') == time(12)
+    assert ask_typed(reader, 'T', field) == time(12)
 
 
 @pytest.mark.parametrize('text', ['', '   ', '\t'])

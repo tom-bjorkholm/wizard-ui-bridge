@@ -18,9 +18,19 @@ typed fields let a graphical or textual bridge offer a better editor:
 - AskTimeField       a wall-clock time,
 - AskDateTimeField   a date together with a time (the calendar picker
                      fills the date part, the time is typed),
-- AskDurationField   a length of time, written as ``<days> d HH:MM:SS`` or
-                     as a plain number of seconds, which is friendlier than
-                     forcing the user to enter one large second count.
+- AskDurationField   a length of time, written in the ways its
+                     DurationStyle accepts, such as ``1 d 6 h``, ``1.5 h``
+                     or ``01:30:00``, which is friendlier than forcing the
+                     user to enter one large second count.
+
+Choosing how a duration is written
+----------------------------------
+The same length of time can be written in several ways, and which way is
+clear depends on what the duration means. A DurationStyle tells the
+duration field which ways (DurationFormat members) the user may type,
+which way values are shown in, and which typed ways are rewritten into
+the shown way when the user leaves the field. The event length below
+shows one choice, and the comments next to it show another.
 
 On the plain console bridge each field is still asked as text and parsed,
 so the very same program runs under tests and with redirected input. That
@@ -53,7 +63,8 @@ from wizard_ui_bridge import make_text_ui_bridge, UiBridgeType, \
     PartFormValidationResult, PrefillValues, AskTextField, AskYesNoField, \
     AskFloatField, AskDateField, AskTimeField, AskDateTimeField, \
     AskDurationField, AnswerTextField, AnswerYesNoField, AnswerFloatField, \
-    AnswerDateField, AnswerTimeField, AnswerDateTimeField, AnswerDurationField
+    AnswerDateField, AnswerTimeField, AnswerDateTimeField, \
+    AnswerDurationField, DurationFormat, DurationStyle
 
 # Each name is the index of one field in build_schedule_form() and in the
 # AnswerFields that ask_form() returns. Naming them lets the validator and
@@ -68,6 +79,36 @@ _FORM_QUESTION = (
 
 # The fields whose change should recompute the "Ends at" prefill.
 _END_INPUTS = (_DATE, _START, _DURATION)
+
+# How the length of the event may be written. A DurationStyle is a frozen
+# (immutable) value, so one style can be shared by many duration fields.
+#
+# - accepted: an event lasts hours or days, so "1.5 h", "01:30:00", "2 d"
+#   and "2 d 4 h" are all accepted. A bare number of seconds such as "5400"
+#   is hard to read, and no event here lasts weeks, so SECONDS and WEEKS
+#   are left out: typing "5400" is rejected with a message that suggests
+#   "01:30:00" instead.
+# - preferred: values the field shows itself, such as its default, are
+#   written in days. A zero day count is left out while the shorter way is
+#   accepted, so one hour shows as "1 h" and 30 hours as "1 d 6 h".
+# - rewritten: when the user leaves the field (in the Textual and Tk
+#   bridges), text typed as a clock is rewritten into the preferred way:
+#   "30:00:00" becomes "1 d 6 h" and "1:30:0" becomes "01:30:00". Text
+#   typed with "h" or "d" is left as the user typed it. A console has no
+#   "leaving the field", so it never rewrites.
+_EVENT_LENGTH = DurationStyle(
+    accepted=frozenset({DurationFormat.DAYS, DurationFormat.HOURS,
+                        DurationFormat.CLOCK}),
+    preferred=DurationFormat.DAYS, rewritten=frozenset({DurationFormat.CLOCK}))
+# Two more attributes keep their defaults here: short_forms=True lets the
+# user leave out zero parts ("2 d" rather than "2 d 00:00:00"), and
+# normalized=False lets the leading part exceed its normal range ("30 h").
+#
+# A different program would choose differently. A time sheet records hours
+# of work, where "24:00:00" is clear but "1 d" wrongly suggests one working
+# day, so it would accept only HOURS and CLOCK (and maybe SECONDS) and
+# prefer CLOCK. The time until a course ends reads best in weeks and days,
+# so a course planner would prefer WEEKS.
 
 
 def build_schedule_form() -> list[AskField]:
@@ -90,11 +131,13 @@ def build_schedule_form() -> list[AskField]:
         AskTimeField(short_question='Start time',
                      help_text='When the event starts (HH:MM).',
                      default=time(9, 0)),
-        # A duration accepts "1 d 02:30:00", "02:30:00" or a plain number of
-        # seconds, which is far friendlier than one large second count.
+        # The duration_style keyword says how the duration may be written,
+        # see _EVENT_LENGTH above. Leaving it out gives the default style,
+        # which accepts every way of writing a duration and shows days.
         AskDurationField(short_question='Duration',
                          help_text='How long the event lasts.',
-                         default=timedelta(hours=1)),
+                         default=timedelta(hours=1),
+                         duration_style=_EVENT_LENGTH),
         # "Ends at" is nullable because it is empty until the fields it is
         # computed from are all filled; the validator prefills it then.
         AskDateTimeField(short_question='Ends at', nullable=True,

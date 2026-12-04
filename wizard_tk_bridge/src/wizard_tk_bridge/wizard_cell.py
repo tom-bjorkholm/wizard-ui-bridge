@@ -44,7 +44,7 @@ from wizard_tk_bridge.gui_style import choice_combo, style_input
 from wizard_tk_bridge.wizard_path import PathRow
 from wizard_tk_bridge.wizard_pick_row import HintEntry, PickRow, TypedInput
 from wizard_tk_bridge.wizard_typed import default_text, field_hint, \
-    format_value, is_typed, typed_error, typed_value
+    format_value, is_typed, tidy_text, typed_error, typed_value
 
 WRAP_LENGTH = 520
 MULTI_HEIGHT = 6
@@ -194,7 +194,7 @@ class CellInput:
         """
         cell = self.cell
         if self.typed is not None:
-            self.typed.set_text(format_value(value))
+            self.typed.set_text(format_value(self.cell, value))
         elif isinstance(cell, (AskTextCell, AskIntCell)):
             _set_entry_text(_entry_widget(self), str(value))
         elif isinstance(cell, AskPathCell):
@@ -334,8 +334,12 @@ def _preselect(box: tk.Listbox, choices: Sequence[str],
 
 def _hint_input(parent: tk.Misc, cell: AskCell,
                 change: Callable[[], None]) -> CellInput:
-    """Build a placeholder entry for a float, time or duration cell."""
-    entry = HintEntry(parent, field_hint(cell), default_text(cell), change)
+    """Build a placeholder entry for a float, time or duration cell.
+
+    A duration is tidied when the user leaves it, see tidy_text().
+    """
+    entry = HintEntry(parent, field_hint(cell), default_text(cell), change,
+                      tidy=lambda text: tidy_text(cell, text))
     return CellInput(cell, entry.entry, typed=entry)
 
 

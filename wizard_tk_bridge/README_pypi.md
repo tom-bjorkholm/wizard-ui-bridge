@@ -140,8 +140,10 @@ matrix form, so it is shown on one screen too:
 
 In a form, a field's `help_text` becomes a hover tooltip rather than an
 extra printed line, the float, time and duration fields show their
-accepted format as greyed placeholder text, and a date or date-time
-field adds a **Pick** button opening a month calendar.
+accepted format as greyed placeholder text, a duration field rewrites
+its text into the preferred way of its `DurationStyle` when the user
+leaves it, if the style asks for that, and a date or date-time field
+adds a **Pick** button opening a month calendar.
 
 `show()` appends to a message area kept above the current question, so
 earlier messages stay readable as the wizard moves on. They disappear
@@ -220,7 +222,7 @@ MIT
 
 ## Test summary
 
-- Test result: 2066 passed, 9 deselected in 64s (0:01:04)
+- Test result: 2280 passed, 10 deselected in 64s (0:01:04)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

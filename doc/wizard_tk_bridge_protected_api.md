@@ -98,20 +98,18 @@
   * [\_day\_end](#wizard_tk_bridge.wizard_typed._day_end)
   * [parse\_time](#wizard_tk_bridge.wizard_typed.parse_time)
   * [parse\_datetime](#wizard_tk_bridge.wizard_typed.parse_datetime)
-  * [parse\_duration](#wizard_tk_bridge.wizard_typed.parse_duration)
-  * [\_seconds\_delta](#wizard_tk_bridge.wizard_typed._seconds_delta)
-  * [\_parts\_delta](#wizard_tk_bridge.wizard_typed._parts_delta)
-  * [format\_duration](#wizard_tk_bridge.wizard_typed.format_duration)
   * [format\_value](#wizard_tk_bridge.wizard_typed.format_value)
   * [ordered\_range\_error](#wizard_tk_bridge.wizard_typed.ordered_range_error)
   * [is\_typed](#wizard_tk_bridge.wizard_typed.is_typed)
   * [field\_hint](#wizard_tk_bridge.wizard_typed.field_hint)
   * [\_default\_of](#wizard_tk_bridge.wizard_typed._default_of)
   * [\_resolve](#wizard_tk_bridge.wizard_typed._resolve)
+  * [\_duration\_checked](#wizard_tk_bridge.wizard_typed._duration_checked)
   * [\_checked](#wizard_tk_bridge.wizard_typed._checked)
   * [default\_text](#wizard_tk_bridge.wizard_typed.default_text)
   * [typed\_value](#wizard_tk_bridge.wizard_typed.typed_value)
   * [typed\_error](#wizard_tk_bridge.wizard_typed.typed_error)
+  * [tidy\_text](#wizard_tk_bridge.wizard_typed.tidy_text)
   * [date\_of](#wizard_tk_bridge.wizard_typed.date_of)
   * [calendar\_seed](#wizard_tk_bridge.wizard_typed.calendar_seed)
   * [\_clamped](#wizard_tk_bridge.wizard_typed._clamped)
@@ -1161,6 +1159,8 @@ def _hint_input(parent: tk.Misc, cell: AskCell,
 
 Build a placeholder entry for a float, time or duration cell.
 
+A duration is tidied when the user leaves it, see tidy_text().
+
 <a id="wizard_tk_bridge.wizard_cell._pick_input"></a>
 
 #### \_pick\_input
@@ -1512,11 +1512,11 @@ graphical form and matrix form accept the same text a user would type on
 the console. Every Ask*Field derives from its Ask*Cell, so each function
 taking a cell takes a field too.
 
-A duration is written as an optional day count and a clock part,
-``<days> d HH:MM:SS``, where the seconds may carry a decimal fraction, or
-as a single non-negative number of seconds. Dates, times and date-times
-use the ISO 8601 forms accepted by the standard library fromisoformat()
-parsers.
+A duration is read and written as the DurationStyle of its field or
+cell says, through the public module wizard_ui_bridge.duration_style, so
+every function that turns a typed value into text takes the field or
+cell too. Dates, times and date-times use the ISO 8601 forms accepted by
+the standard library fromisoformat() parsers.
 
 <a id="wizard_tk_bridge.wizard_typed.parse_float"></a>
 
@@ -1575,69 +1575,24 @@ Return an ISO date-time from text, or None when not valid.
 
 A time of 24:00 is 00:00 of the next day.
 
-<a id="wizard_tk_bridge.wizard_typed.parse_duration"></a>
-
-#### parse\_duration
-
-```python
-def parse_duration(text: str) -> Optional[timedelta]
-```
-
-Return a duration from text, or None when it is not valid.
-
-A lone non-negative number is read as a count of seconds; otherwise
-the text must be ``<hours>:<minutes>:<seconds>`` with an optional
-``<days> d`` prefix, and the seconds may carry a decimal fraction.
-
-<a id="wizard_tk_bridge.wizard_typed._seconds_delta"></a>
-
-#### \_seconds\_delta
-
-```python
-def _seconds_delta(seconds: float) -> Optional[timedelta]
-```
-
-Return a duration of seconds seconds, or None when unusable.
-
-<a id="wizard_tk_bridge.wizard_typed._parts_delta"></a>
-
-#### \_parts\_delta
-
-```python
-def _parts_delta(groups: tuple[Optional[str], ...]) -> Optional[timedelta]
-```
-
-Return a duration built from matched day and clock groups.
-
-Python refuses to convert a run of digits longer than its integer
-string limit, a ValueError, which is as unusable as an overflow.
-
-<a id="wizard_tk_bridge.wizard_typed.format_duration"></a>
-
-#### format\_duration
-
-```python
-def format_duration(value: timedelta) -> str
-```
-
-Return a duration as ``<days> d HH:MM:SS`` with any fraction.
-
 <a id="wizard_tk_bridge.wizard_typed.format_value"></a>
 
 #### format\_value
 
 ```python
-def format_value(value: object) -> str
+def format_value(field: AskCell, value: object) -> str
 ```
 
-Return the text a typed value would round-trip from.
+Return the text a typed value of a field or cell round-trips from.
+
+A duration is written in the preferred way of the field's style.
 
 <a id="wizard_tk_bridge.wizard_typed.ordered_range_error"></a>
 
 #### ordered\_range\_error
 
 ```python
-def ordered_range_error(minimum: Optional[object],
+def ordered_range_error(field: AskCell, minimum: Optional[object],
                         maximum: Optional[object]) -> str
 ```
 
@@ -1683,6 +1638,20 @@ def _resolve(field: AskCell,
 ```
 
 Return a typed field's parsed value and any parse or range error.
+
+<a id="wizard_tk_bridge.wizard_typed._duration_checked"></a>
+
+#### \_duration\_checked
+
+```python
+def _duration_checked(
+        field: AskDurationCell,
+        text: str) -> tuple[Optional[PrefillValueType], Optional[str]]
+```
+
+Return a duration field's value for text and no error, or the error.
+
+The parser's own message tells why text breaks the field's style.
 
 <a id="wizard_tk_bridge.wizard_typed._checked"></a>
 
@@ -1737,6 +1706,19 @@ Return the parse or range error of a typed field's widget text.
 Empty text, or text of only whitespace, is accepted when the field is
 nullable or has a default, and otherwise reports that a value is
 required.
+
+<a id="wizard_tk_bridge.wizard_typed.tidy_text"></a>
+
+#### tidy\_text
+
+```python
+def tidy_text(field: AskCell, text: str) -> str
+```
+
+Return the text a field or cell shows once the user leaves it.
+
+A duration holding a valid value in a format its style rewrites gets
+the preferred text for the same value; any other text is kept.
 
 <a id="wizard_tk_bridge.wizard_typed.date_of"></a>
 
@@ -1864,13 +1846,21 @@ class HintEntry()
 
 A text entry showing a greyed format hint while it is empty.
 
+When the user leaves the entry with text in it, an optional tidy
+function may replace the text, such as a duration rewritten into its
+preferred way; a replaced text is reported through on_change.
+
 <a id="wizard_tk_bridge.wizard_pick_row.HintEntry.__init__"></a>
 
 #### \_\_init\_\_
 
 ```python
-def __init__(parent: tk.Misc, hint: str, initial: str,
-             on_change: Callable[[], None]) -> None
+def __init__(parent: tk.Misc,
+             hint: str,
+             initial: str,
+             on_change: Callable[[], None],
+             *,
+             tidy: Optional[Callable[[str], str]] = None) -> None
 ```
 
 Build the entry, showing initial text or the greyed hint.
@@ -1933,7 +1923,7 @@ Clear the greyed hint when the entry gains focus.
 def _focus_out() -> None
 ```
 
-Restore the greyed hint when the entry is left empty.
+Restore the greyed hint when left empty, else tidy the text.
 
 <a id="wizard_tk_bridge.wizard_pick_row.PickRow"></a>
 

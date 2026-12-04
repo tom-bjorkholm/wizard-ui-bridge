@@ -120,6 +120,12 @@ rows = bridge.ask_int('Rows', min_value=1)
   The typed fields a form is built from, each with a matching
   `Answer...Field`.
 
+- `DurationStyle` and `DurationFormat`
+  How a duration field or cell may be written (seconds, hours, a clock,
+  days, weeks), which way it shows values in, and which ways are rewritten
+  into that way when the user leaves it, so a duration is never shown in
+  a misleading way such as `1 d` for 24 hours of work.
+
 - `LiveFormValidator`
   An optional callback of `ask_form()` that checks the form while it is
   filled in, and may disable fields, prefill them and show a message.
@@ -207,7 +213,7 @@ MIT
 
 ## Test summary
 
-- Test result: 2066 passed, 9 deselected in 64s (0:01:04)
+- Test result: 2280 passed, 10 deselected in 64s (0:01:04)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.

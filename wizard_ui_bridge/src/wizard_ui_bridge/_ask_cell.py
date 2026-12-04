@@ -15,18 +15,12 @@ user can ask to see it, and its start value as start_value.
 from typing import TYPE_CHECKING, Optional
 from wizard_ui_bridge.matrix_cell_defs import AskCell, AskTextCell, \
     AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
-    AskMultiChoiceCell, AskFloatCell, AskDateCell, AskTimeCell, \
-    AskDateTimeCell, AskDurationCell, PrefillValueType
+    AskMultiChoiceCell, PrefillValueType
 from wizard_ui_bridge._help import help_kwargs
 from wizard_ui_bridge._start import start_args
-from wizard_ui_bridge._parse import ask_typed, parse_float, parse_date, \
-    parse_time, parse_datetime, parse_duration, FLOAT_HINT, DATE_HINT, \
-    TIME_HINT, DATETIME_HINT, DURATION_HINT
+from wizard_ui_bridge._parse import NEW_CELL_TYPES, ask_typed
 if TYPE_CHECKING:
     from wizard_ui_bridge.bridge import WizardUiBridge
-
-_TYPED_CELLS = (AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell,
-                AskDurationCell)
 
 
 def ask_cell_value(bridge: 'WizardUiBridge', question: str,
@@ -35,31 +29,12 @@ def ask_cell_value(bridge: 'WizardUiBridge', question: str,
 
     The value has the answer type of the cell (see PrefillValueType), or
     is None for an empty nullable answer. A label cell has no value and
-    must not be passed.
+    must not be passed. A typed cell is asked as text and re-asked until
+    the text parses within its bounds.
     """
-    if isinstance(cell, _TYPED_CELLS):
-        return _ask_typed_value(bridge, question, cell)
+    if isinstance(cell, NEW_CELL_TYPES):
+        return ask_typed(bridge.ask_text, question, cell)
     return _ask_basic_value(bridge, question, cell)
-
-
-def _ask_typed_value(bridge: 'WizardUiBridge', question: str,
-                     cell: AskCell) -> Optional[PrefillValueType]:
-    """Ask a float, date, time, date-time or duration through ask_text.
-
-    The shared re-ask loop parses the entered text, checks the inclusive
-    bounds and shows the format hint until the value is accepted.
-    """
-    ask = bridge.ask_text
-    if isinstance(cell, AskFloatCell):
-        return ask_typed(ask, question, cell, parse_float, FLOAT_HINT)
-    if isinstance(cell, AskDateCell):
-        return ask_typed(ask, question, cell, parse_date, DATE_HINT)
-    if isinstance(cell, AskTimeCell):
-        return ask_typed(ask, question, cell, parse_time, TIME_HINT)
-    if isinstance(cell, AskDateTimeCell):
-        return ask_typed(ask, question, cell, parse_datetime, DATETIME_HINT)
-    assert isinstance(cell, AskDurationCell)
-    return ask_typed(ask, question, cell, parse_duration, DURATION_HINT)
 
 
 def _ask_basic_value(bridge: 'WizardUiBridge', question: str,

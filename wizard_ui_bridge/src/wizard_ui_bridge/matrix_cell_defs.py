@@ -51,6 +51,7 @@ from pathlib import Path
 from datetime import datetime, date, time, timedelta
 from wizard_ui_bridge.arg_types import PathAskOptions, check_nullable, \
     check_choice_args, check_multi_args
+from wizard_ui_bridge.duration_style import DurationStyle
 
 
 class _OrderedValue(Protocol):
@@ -439,7 +440,25 @@ class AskDateTimeCell(AskRangeCell[datetime]):
 
 @dataclass
 class AskDurationCell(AskRangeCell[timedelta]):
-    """A duration cell in a matrix form."""
+    """A duration cell in a matrix form.
+
+    Attributes:
+        duration_style: Which ways of writing the duration are accepted,
+                        which way values are shown in, and which ways are
+                        rewritten into it when the user leaves the cell,
+                        see wizard_ui_bridge.duration_style. The default
+                        style accepts every way and shows days.
+                        Keyword-only; any other type raises TypeError.
+    """
+
+    duration_style: DurationStyle = field(default=DurationStyle(),
+                                          kw_only=True)
+
+    def __post_init__(self) -> None:
+        """Check the bounds as any range cell does, and the style type."""
+        super().__post_init__()
+        if not isinstance(self.duration_style, DurationStyle):
+            raise TypeError('duration_style must be a DurationStyle')
 
 
 type AskCell = Union[AskLabelCell, AskTextCell, AskIntCell, AskPathCell,

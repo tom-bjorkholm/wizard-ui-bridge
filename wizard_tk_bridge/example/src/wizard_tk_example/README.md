@@ -271,8 +271,10 @@ matrix form, so it is shown on one screen too:
 
 In a form, `help_text` becomes a hover tooltip rather than an extra printed
 line, the float, time and duration fields show their accepted format as greyed
-placeholder text, and a date or date-time field adds a **Pick** button opening
-a month calendar. `run_e06_typed_form.py` shows all of that at once.
+placeholder text, a duration field rewrites its text into the preferred way of
+its `DurationStyle` when the user leaves it (try `30:00:00` in the duration
+field), and a date or date-time field adds a **Pick** button opening a month
+calendar. `run_e06_typed_form.py` shows all of that at once.
 
 A matrix form shows each input cell with the same input a form field of its
 type gets, only narrower unless the cell gives a `width` hint, and each label

@@ -103,6 +103,49 @@ def test_hint_real_focus() -> None:
         assert entry.entry.get() == 'a number'
 
 
+def _tidy_entry(root: tk.Tk, initial: str) -> tuple[HintEntry, list[int]]:
+    """Build an entry that upper-cases its text when left, counting changes."""
+    changes: list[int] = []
+    entry = HintEntry(root, 'a duration', initial, lambda: changes.append(1),
+                      tidy=str.upper)
+    return entry, changes
+
+
+@pytest.mark.parametrize('initial, shown, changed', [
+    ('5.5 h', '5.5 H', [1]), ('05:00:00', '05:00:00', []), ('', '', [])])
+def test_hint_tidy(initial: str, shown: str, changed: list[int]) -> None:
+    """Test leaving the entry tidies its text, reporting only a change.
+
+    Empty text is not tidied; the entry shows its hint again instead.
+    """
+    with gui_root() as root:
+        entry, changes = _tidy_entry(root, initial)
+        # pylint: disable-next=protected-access
+        entry._focus_in()
+        # pylint: disable-next=protected-access
+        entry._focus_out()
+        assert entry.text() == shown
+        assert changes == changed
+
+
+@pytest.mark.focus_sensitive
+def test_hint_real_tidy() -> None:
+    """Test a real focus change away from the entry tidies its text."""
+    with gui_root() as root:
+        root.deiconify()
+        entry, changes = _tidy_entry(root, 'abc')
+        entry.entry.pack()
+        other = tk.Entry(root)
+        other.pack()
+        root.update()
+        entry.entry.focus_force()
+        root.update()
+        other.focus_force()
+        root.update()
+        assert entry.text() == 'ABC'
+        assert changes == [1]
+
+
 def test_hint_set_disabled() -> None:
     """Test set_text writes into a disabled entry and keeps it disabled."""
     with gui_root() as root:

@@ -134,6 +134,13 @@
     * [ask\_matrix\_form](#wizard_ui_bridge.bridge.WizardUiBridge.ask_matrix_form)
     * [error\_file](#wizard_ui_bridge.bridge.WizardUiBridge.error_file)
     * [show](#wizard_ui_bridge.bridge.WizardUiBridge.show)
+* [wizard\_ui\_bridge.duration\_style](#wizard_ui_bridge.duration_style)
+  * [DurationFormat](#wizard_ui_bridge.duration_style.DurationFormat)
+  * [DurationStyle](#wizard_ui_bridge.duration_style.DurationStyle)
+  * [duration\_hint](#wizard_ui_bridge.duration_style.duration_hint)
+  * [parse\_duration](#wizard_ui_bridge.duration_style.parse_duration)
+  * [format\_duration](#wizard_ui_bridge.duration_style.format_duration)
+  * [rewrite\_duration](#wizard_ui_bridge.duration_style.rewrite_duration)
 * [wizard\_ui\_bridge.factory](#wizard_ui_bridge.factory)
   * [textual\_installed](#wizard_ui_bridge.factory.textual_installed)
   * [load\_textual\_bridge](#wizard_ui_bridge.factory.load_textual_bridge)
@@ -196,7 +203,8 @@ naming the extra to install.
 
 Helpers for implementing a bridge of your own are in the modules
 wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
-wizard_ui_bridge.matrix_helpers.
+wizard_ui_bridge.matrix_helpers. How a duration is written, read back
+and shown is in the module wizard_ui_bridge.duration_style.
 
 <a id="wizard_ui_bridge.form_defs"></a>
 
@@ -1418,6 +1426,15 @@ class AskDurationCell(AskRangeCell[timedelta])
 ```
 
 A duration cell in a matrix form.
+
+**Attributes**:
+
+- `duration_style` - Which ways of writing the duration are accepted,
+  which way values are shown in, and which ways are
+  rewritten into it when the user leaves the cell,
+  see wizard_ui_bridge.duration_style. The default
+  style accepts every way and shows days.
+  Keyword-only; any other type raises TypeError.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.ALL_ASK_CELL_TYPES"></a>
 
@@ -3201,6 +3218,157 @@ message to the console.
 **Arguments**:
 
 - `message` - The message to show the user.
+
+<a id="wizard_ui_bridge.duration_style"></a>
+
+# wizard\_ui\_bridge.duration\_style
+
+How a duration is written as text, read back and shown.
+
+One length of time can be written in several ways, and which ways are
+clear depends on what the duration means. Hours of work on a task read
+well as ``24:00:00`` but mislead as ``1 d``, which suggests a working
+day, while the time until a course ends reads well as ``1 w`` but
+misleads as ``168:00:00``. A DurationStyle says which ways a duration
+cell accepts, which way it shows values in, and which accepted ways are
+rewritten into that shown way when the user leaves the cell.
+
+A duration is written as a plain number of seconds, or as parts in
+descending order: a number of weeks with ``w``, a number of days with
+``d``, then an hour part that is either a number of hours with ``h`` or
+a clock ``H:MM:SS``. The first part written, the leading part, names
+the DurationFormat of the text, so ``0 d 5 h`` is written in days. Only
+the leading part may exceed its normal range (fewer than 7 days, 24
+hours, 60 minutes or 60 seconds), only the last part may have a decimal
+fraction, and a clock always has all three numbers, since ``5`` in ``05:30``
+could mean 5 hours or 5 minutes.
+
+parse_duration() reads a text under a style, format_duration() writes a
+value in the style's preferred way, duration_hint() describes the
+accepted ways, and rewrite_duration() turns accepted text into the
+preferred way when the style asks for it.
+
+<a id="wizard_ui_bridge.duration_style.DurationFormat"></a>
+
+## DurationFormat Objects
+
+```python
+class DurationFormat(Enum)
+```
+
+A way of writing a duration, named by its leading part.
+
+SECONDS is a plain number of seconds, such as ``90`` or ``1.5``.
+HOURS is a number of hours, such as ``5 h`` or ``5.5 h``.
+CLOCK is hours, minutes and seconds, such as ``4999:15:16``; the
+hours may exceed 23.
+DAYS starts with a number of days, such as ``2 d``, ``3 d 5 h`` or
+``4 d 05:00:00``.
+WEEKS starts with a number of weeks, such as ``1 w``, ``1 w 2 d`` or
+``1 w 2 d 05:00:00``.
+
+<a id="wizard_ui_bridge.duration_style.DurationStyle"></a>
+
+## DurationStyle Objects
+
+```python
+@dataclass(frozen=True)
+class DurationStyle()
+```
+
+Which ways a duration cell accepts, shows and rewrites.
+
+The default style accepts every format, shows values in days with
+short forms, and rewrites nothing.
+
+**Attributes**:
+
+- `accepted` - The formats a user may write; text in another format is
+  rejected, and the error suggests the preferred text. It
+  must name at least one format.
+- `preferred` - The format values are shown in: a start value, a
+  default, a prefill and the bounds in a range error. It
+  must be accepted. With WEEKS or DAYS preferred, a zero
+  leading part is left out while the format that then
+  leads is accepted: with HOURS accepted, 5 hours in DAYS
+  is shown as ``5 h``, otherwise as ``0 d 5 h``. HOURS
+  is preferred at a cost: a value that is no whole number
+  of millionths of an hour, such as 20 minutes, is shown
+  rounded, as ``0.333333 h``. That shown text then reads
+  back as a slightly different value, so an untouched
+  start value or default can come back changed, and
+  even fall outside min_value or max_value.
+- `rewritten` - The accepted formats that a graphical or textual bridge
+  rewrites into the preferred format when the user leaves
+  a cell holding a valid value. Naming the preferred
+  format itself tidies its text, such as ``5:0:0`` into
+  ``05:00:00``. A console has no such moment, so it never
+  rewrites. Every rewritten format must be accepted.
+- `short_forms` - When True, zero parts may be left out, as in ``2 d``
+  or ``1 w 5 h``, and values are shown so. When False,
+  a text in WEEKS or DAYS must write every part down to
+  a full clock, as in ``1 w 0 d 05:00:00``.
+- `normalized` - When True, the leading part may exceed its normal
+  range only when no larger unit is accepted: with
+  WEEKS and DAYS accepted, ``6 d`` is valid but ``8 d``
+  must be written ``1 w 1 d``. The preferred format must
+  then lead with the largest accepted unit.
+  
+  A container that is not a frozenset, or a member that is not a
+  DurationFormat, raises TypeError; other broken rules raise ValueError.
+
+<a id="wizard_ui_bridge.duration_style.duration_hint"></a>
+
+#### duration\_hint
+
+```python
+def duration_hint(style: DurationStyle) -> str
+```
+
+Return a hint naming the ways a style accepts, largest first.
+
+<a id="wizard_ui_bridge.duration_style.parse_duration"></a>
+
+#### parse\_duration
+
+```python
+def parse_duration(text: str,
+                   style: DurationStyle) -> tuple[timedelta, DurationFormat]
+```
+
+Return the duration a text gives under a style, and its format.
+
+Surrounding whitespace is ignored, and so is the case of the unit
+letters. Raises ValueError with a message for the user when the text
+is no duration, too large for a timedelta, or breaks a rule of the
+style; for a broken rule the message suggests the preferred text.
+
+<a id="wizard_ui_bridge.duration_style.format_duration"></a>
+
+#### format\_duration
+
+```python
+def format_duration(value: timedelta, style: DurationStyle) -> str
+```
+
+Return a duration written in a style's preferred way.
+
+The text reads back under the style as the same value, except that
+a preferred HOURS rounds to millionths of an hour. Raises ValueError
+for a negative duration, which no text gives.
+
+<a id="wizard_ui_bridge.duration_style.rewrite_duration"></a>
+
+#### rewrite\_duration
+
+```python
+def rewrite_duration(text: str, style: DurationStyle) -> str
+```
+
+Return text in the preferred way when a style rewrites its format.
+
+Text that is no valid duration under the style, or whose format is
+not rewritten, is returned unchanged.
 
 <a id="wizard_ui_bridge.factory"></a>
 

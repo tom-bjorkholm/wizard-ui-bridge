@@ -25,7 +25,6 @@
     * [\_confirm](#wizard_ui_bridge._path._PickerScreen._confirm)
 * [wizard\_ui\_bridge.\_ask\_cell](#wizard_ui_bridge._ask_cell)
   * [ask\_cell\_value](#wizard_ui_bridge._ask_cell.ask_cell_value)
-  * [\_ask\_typed\_value](#wizard_ui_bridge._ask_cell._ask_typed_value)
   * [\_ask\_basic\_value](#wizard_ui_bridge._ask_cell._ask_basic_value)
   * [\_ask\_text\_value](#wizard_ui_bridge._ask_cell._ask_text_value)
   * [\_ask\_int\_value](#wizard_ui_bridge._ask_cell._ask_int_value)
@@ -136,6 +135,7 @@
   * [AskTimeCell](#wizard_ui_bridge.matrix_cell_defs.AskTimeCell)
   * [AskDateTimeCell](#wizard_ui_bridge.matrix_cell_defs.AskDateTimeCell)
   * [AskDurationCell](#wizard_ui_bridge.matrix_cell_defs.AskDurationCell)
+    * [\_\_post\_init\_\_](#wizard_ui_bridge.matrix_cell_defs.AskDurationCell.__post_init__)
   * [ALL\_ASK\_CELL\_TYPES](#wizard_ui_bridge.matrix_cell_defs.ALL_ASK_CELL_TYPES)
   * [AnswerTextCell](#wizard_ui_bridge.matrix_cell_defs.AnswerTextCell)
   * [AnswerIntCell](#wizard_ui_bridge.matrix_cell_defs.AnswerIntCell)
@@ -224,6 +224,29 @@
     * [error\_file](#wizard_ui_bridge.bridge.WizardUiBridge.error_file)
     * [show](#wizard_ui_bridge.bridge.WizardUiBridge.show)
   * [\_text\_of](#wizard_ui_bridge.bridge._text_of)
+* [wizard\_ui\_bridge.duration\_style](#wizard_ui_bridge.duration_style)
+  * [DurationFormat](#wizard_ui_bridge.duration_style.DurationFormat)
+  * [DurationStyle](#wizard_ui_bridge.duration_style.DurationStyle)
+    * [\_\_post\_init\_\_](#wizard_ui_bridge.duration_style.DurationStyle.__post_init__)
+  * [\_largest\_rank](#wizard_ui_bridge.duration_style._largest_rank)
+  * [\_check\_formats](#wizard_ui_bridge.duration_style._check_formats)
+  * [\_Part](#wizard_ui_bridge.duration_style._Part)
+  * [duration\_hint](#wizard_ui_bridge.duration_style.duration_hint)
+  * [parse\_duration](#wizard_ui_bridge.duration_style.parse_duration)
+  * [\_split](#wizard_ui_bridge.duration_style._split)
+  * [\_number](#wizard_ui_bridge.duration_style._number)
+  * [\_total](#wizard_ui_bridge.duration_style._total)
+  * [\_broken\_rule](#wizard_ui_bridge.duration_style._broken_rule)
+  * [\_too\_large](#wizard_ui_bridge.duration_style._too_large)
+  * [\_complete](#wizard_ui_bridge.duration_style._complete)
+  * [format\_duration](#wizard_ui_bridge.duration_style.format_duration)
+  * [\_leading\_format](#wizard_ui_bridge.duration_style._leading_format)
+  * [\_day\_parts](#wizard_ui_bridge.duration_style._day_parts)
+  * [\_fraction](#wizard_ui_bridge.duration_style._fraction)
+  * [\_seconds\_text](#wizard_ui_bridge.duration_style._seconds_text)
+  * [\_hours\_text](#wizard_ui_bridge.duration_style._hours_text)
+  * [\_clock\_text](#wizard_ui_bridge.duration_style._clock_text)
+  * [rewrite\_duration](#wizard_ui_bridge.duration_style.rewrite_duration)
 * [wizard\_ui\_bridge.factory](#wizard_ui_bridge.factory)
   * [textual\_installed](#wizard_ui_bridge.factory.textual_installed)
   * [load\_textual\_bridge](#wizard_ui_bridge.factory.load_textual_bridge)
@@ -238,24 +261,21 @@
   * [\_day\_end](#wizard_ui_bridge._parse._day_end)
   * [parse\_time](#wizard_ui_bridge._parse.parse_time)
   * [parse\_datetime](#wizard_ui_bridge._parse.parse_datetime)
-  * [parse\_duration](#wizard_ui_bridge._parse.parse_duration)
-  * [\_timedelta\_seconds](#wizard_ui_bridge._parse._timedelta_seconds)
-  * [\_timedelta\_parts](#wizard_ui_bridge._parse._timedelta_parts)
-  * [format\_duration](#wizard_ui_bridge._parse.format_duration)
   * [format\_new\_value](#wizard_ui_bridge._parse.format_new_value)
   * [ordered\_range\_error](#wizard_ui_bridge._parse.ordered_range_error)
   * [\_AskText](#wizard_ui_bridge._parse._AskText)
     * [\_\_call\_\_](#wizard_ui_bridge._parse._AskText.__call__)
-  * [\_TypedCell](#wizard_ui_bridge._parse._TypedCell)
   * [ask\_typed](#wizard_ui_bridge._parse.ask_typed)
   * [\_resolve](#wizard_ui_bridge._parse._resolve)
   * [\_zone\_error](#wizard_ui_bridge._parse._zone_error)
   * [resolve\_new](#wizard_ui_bridge._parse.resolve_new)
+  * [\_resolve\_duration](#wizard_ui_bridge._parse._resolve_duration)
   * [new\_answer](#wizard_ui_bridge._parse.new_answer)
   * [field\_hint](#wizard_ui_bridge._parse.field_hint)
   * [\_new\_bounds](#wizard_ui_bridge._parse._new_bounds)
   * [value\_from\_text](#wizard_ui_bridge._parse.value_from_text)
   * [error\_from\_text](#wizard_ui_bridge._parse.error_from_text)
+  * [tidy\_text](#wizard_ui_bridge._parse.tidy_text)
   * [fake\_field](#wizard_ui_bridge._parse.fake_field)
   * [\_formatted](#wizard_ui_bridge._parse._formatted)
 * [wizard\_ui\_bridge.\_table](#wizard_ui_bridge._table)
@@ -289,6 +309,7 @@
     * [\_resize\_buttons](#wizard_ui_bridge._textual_matrix._MatrixApp._resize_buttons)
     * [on\_mount](#wizard_ui_bridge._textual_matrix._MatrixApp.on_mount)
     * [\_input\_changed](#wizard_ui_bridge._textual_matrix._MatrixApp._input_changed)
+    * [\_input\_blurred](#wizard_ui_bridge._textual_matrix._MatrixApp._input_blurred)
     * [\_select\_changed](#wizard_ui_bridge._textual_matrix._MatrixApp._select_changed)
     * [\_checkbox\_changed](#wizard_ui_bridge._textual_matrix._MatrixApp._checkbox_changed)
     * [\_multi\_changed](#wizard_ui_bridge._textual_matrix._MatrixApp._multi_changed)
@@ -493,6 +514,7 @@
     * [\_field\_widgets](#wizard_ui_bridge.textual_bridge._FormApp._field_widgets)
     * [on\_mount](#wizard_ui_bridge.textual_bridge._FormApp.on_mount)
     * [\_input\_changed](#wizard_ui_bridge.textual_bridge._FormApp._input_changed)
+    * [\_input\_blurred](#wizard_ui_bridge.textual_bridge._FormApp._input_blurred)
     * [\_select\_changed](#wizard_ui_bridge.textual_bridge._FormApp._select_changed)
     * [\_checkbox\_changed](#wizard_ui_bridge.textual_bridge._FormApp._checkbox_changed)
     * [\_multi\_changed](#wizard_ui_bridge.textual_bridge._FormApp._multi_changed)
@@ -535,6 +557,7 @@
     * [take\_change](#wizard_ui_bridge._textual_cell.CellInput.take_change)
     * [\_content](#wizard_ui_bridge._textual_cell.CellInput._content)
     * [write](#wizard_ui_bridge._textual_cell.CellInput.write)
+    * [tidy](#wizard_ui_bridge._textual_cell.CellInput.tidy)
     * [set\_enabled](#wizard_ui_bridge._textual_cell.CellInput.set_enabled)
     * [wants\_calendar](#wizard_ui_bridge._textual_cell.CellInput.wants_calendar)
     * [open\_dialog](#wizard_ui_bridge._textual_cell.CellInput.open_dialog)
@@ -575,7 +598,8 @@ naming the extra to install.
 
 Helpers for implementing a bridge of your own are in the modules
 wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
-wizard_ui_bridge.matrix_helpers.
+wizard_ui_bridge.matrix_helpers. How a duration is written, read back
+and shown is in the module wizard_ui_bridge.duration_style.
 
 <a id="wizard_ui_bridge.__getattr__"></a>
 
@@ -850,21 +874,8 @@ Ask the value of an input cell or form field and return it.
 
 The value has the answer type of the cell (see PrefillValueType), or
 is None for an empty nullable answer. A label cell has no value and
-must not be passed.
-
-<a id="wizard_ui_bridge._ask_cell._ask_typed_value"></a>
-
-#### \_ask\_typed\_value
-
-```python
-def _ask_typed_value(bridge: 'WizardUiBridge', question: str,
-                     cell: AskCell) -> Optional[PrefillValueType]
-```
-
-Ask a float, date, time, date-time or duration through ask_text.
-
-The shared re-ask loop parses the entered text, checks the inclusive
-bounds and shows the format hint until the value is accepted.
+must not be passed. A typed cell is asked as text and re-asked until
+the text parses within its bounds.
 
 <a id="wizard_ui_bridge._ask_cell._ask_basic_value"></a>
 
@@ -2548,6 +2559,25 @@ class AskDurationCell(AskRangeCell[timedelta])
 ```
 
 A duration cell in a matrix form.
+
+**Attributes**:
+
+- `duration_style` - Which ways of writing the duration are accepted,
+  which way values are shown in, and which ways are
+  rewritten into it when the user leaves the cell,
+  see wizard_ui_bridge.duration_style. The default
+  style accepts every way and shows days.
+  Keyword-only; any other type raises TypeError.
+
+<a id="wizard_ui_bridge.matrix_cell_defs.AskDurationCell.__post_init__"></a>
+
+#### \_\_post\_init\_\_
+
+```python
+def __post_init__() -> None
+```
+
+Check the bounds as any range cell does, and the style type.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.ALL_ASK_CELL_TYPES"></a>
 
@@ -4633,6 +4663,340 @@ def _text_of(value: Optional[Union[int, Path]]) -> Optional[str]
 
 Return value as the text a user types for it, or None for None.
 
+<a id="wizard_ui_bridge.duration_style"></a>
+
+# wizard\_ui\_bridge.duration\_style
+
+How a duration is written as text, read back and shown.
+
+One length of time can be written in several ways, and which ways are
+clear depends on what the duration means. Hours of work on a task read
+well as ``24:00:00`` but mislead as ``1 d``, which suggests a working
+day, while the time until a course ends reads well as ``1 w`` but
+misleads as ``168:00:00``. A DurationStyle says which ways a duration
+cell accepts, which way it shows values in, and which accepted ways are
+rewritten into that shown way when the user leaves the cell.
+
+A duration is written as a plain number of seconds, or as parts in
+descending order: a number of weeks with ``w``, a number of days with
+``d``, then an hour part that is either a number of hours with ``h`` or
+a clock ``H:MM:SS``. The first part written, the leading part, names
+the DurationFormat of the text, so ``0 d 5 h`` is written in days. Only
+the leading part may exceed its normal range (fewer than 7 days, 24
+hours, 60 minutes or 60 seconds), only the last part may have a decimal
+fraction, and a clock always has all three numbers, since ``5`` in ``05:30``
+could mean 5 hours or 5 minutes.
+
+parse_duration() reads a text under a style, format_duration() writes a
+value in the style's preferred way, duration_hint() describes the
+accepted ways, and rewrite_duration() turns accepted text into the
+preferred way when the style asks for it.
+
+<a id="wizard_ui_bridge.duration_style.DurationFormat"></a>
+
+## DurationFormat Objects
+
+```python
+class DurationFormat(Enum)
+```
+
+A way of writing a duration, named by its leading part.
+
+SECONDS is a plain number of seconds, such as ``90`` or ``1.5``.
+HOURS is a number of hours, such as ``5 h`` or ``5.5 h``.
+CLOCK is hours, minutes and seconds, such as ``4999:15:16``; the
+hours may exceed 23.
+DAYS starts with a number of days, such as ``2 d``, ``3 d 5 h`` or
+``4 d 05:00:00``.
+WEEKS starts with a number of weeks, such as ``1 w``, ``1 w 2 d`` or
+``1 w 2 d 05:00:00``.
+
+<a id="wizard_ui_bridge.duration_style.DurationStyle"></a>
+
+## DurationStyle Objects
+
+```python
+@dataclass(frozen=True)
+class DurationStyle()
+```
+
+Which ways a duration cell accepts, shows and rewrites.
+
+The default style accepts every format, shows values in days with
+short forms, and rewrites nothing.
+
+**Attributes**:
+
+- `accepted` - The formats a user may write; text in another format is
+  rejected, and the error suggests the preferred text. It
+  must name at least one format.
+- `preferred` - The format values are shown in: a start value, a
+  default, a prefill and the bounds in a range error. It
+  must be accepted. With WEEKS or DAYS preferred, a zero
+  leading part is left out while the format that then
+  leads is accepted: with HOURS accepted, 5 hours in DAYS
+  is shown as ``5 h``, otherwise as ``0 d 5 h``. HOURS
+  is preferred at a cost: a value that is no whole number
+  of millionths of an hour, such as 20 minutes, is shown
+  rounded, as ``0.333333 h``. That shown text then reads
+  back as a slightly different value, so an untouched
+  start value or default can come back changed, and
+  even fall outside min_value or max_value.
+- `rewritten` - The accepted formats that a graphical or textual bridge
+  rewrites into the preferred format when the user leaves
+  a cell holding a valid value. Naming the preferred
+  format itself tidies its text, such as ``5:0:0`` into
+  ``05:00:00``. A console has no such moment, so it never
+  rewrites. Every rewritten format must be accepted.
+- `short_forms` - When True, zero parts may be left out, as in ``2 d``
+  or ``1 w 5 h``, and values are shown so. When False,
+  a text in WEEKS or DAYS must write every part down to
+  a full clock, as in ``1 w 0 d 05:00:00``.
+- `normalized` - When True, the leading part may exceed its normal
+  range only when no larger unit is accepted: with
+  WEEKS and DAYS accepted, ``6 d`` is valid but ``8 d``
+  must be written ``1 w 1 d``. The preferred format must
+  then lead with the largest accepted unit.
+  
+  A container that is not a frozenset, or a member that is not a
+  DurationFormat, raises TypeError; other broken rules raise ValueError.
+
+<a id="wizard_ui_bridge.duration_style.DurationStyle.__post_init__"></a>
+
+#### \_\_post\_init\_\_
+
+```python
+def __post_init__() -> None
+```
+
+Check that the formats are given right and agree.
+
+<a id="wizard_ui_bridge.duration_style._largest_rank"></a>
+
+#### \_largest\_rank
+
+```python
+def _largest_rank(formats: frozenset[DurationFormat]) -> int
+```
+
+Return the rank of the largest unit one of the formats leads.
+
+<a id="wizard_ui_bridge.duration_style._check_formats"></a>
+
+#### \_check\_formats
+
+```python
+def _check_formats(name: str, formats: frozenset[DurationFormat]) -> None
+```
+
+Raise TypeError unless formats is a frozenset of DurationFormat.
+
+<a id="wizard_ui_bridge.duration_style._Part"></a>
+
+## \_Part Objects
+
+```python
+@dataclass(frozen=True)
+class _Part()
+```
+
+One number of a duration text and the unit it counts.
+
+<a id="wizard_ui_bridge.duration_style.duration_hint"></a>
+
+#### duration\_hint
+
+```python
+def duration_hint(style: DurationStyle) -> str
+```
+
+Return a hint naming the ways a style accepts, largest first.
+
+<a id="wizard_ui_bridge.duration_style.parse_duration"></a>
+
+#### parse\_duration
+
+```python
+def parse_duration(text: str,
+                   style: DurationStyle) -> tuple[timedelta, DurationFormat]
+```
+
+Return the duration a text gives under a style, and its format.
+
+Surrounding whitespace is ignored, and so is the case of the unit
+letters. Raises ValueError with a message for the user when the text
+is no duration, too large for a timedelta, or breaks a rule of the
+style; for a broken rule the message suggests the preferred text.
+
+<a id="wizard_ui_bridge.duration_style._split"></a>
+
+#### \_split
+
+```python
+def _split(text: str) -> Optional[tuple[DurationFormat, list[_Part]]]
+```
+
+Return the format and parts of a duration text, or None.
+
+<a id="wizard_ui_bridge.duration_style._number"></a>
+
+#### \_number
+
+```python
+def _number(text: str) -> Fraction
+```
+
+Return a part's number exactly, also a long decimal fraction.
+
+Raises ValueError for more digits than Python converts to an int.
+
+<a id="wizard_ui_bridge.duration_style._total"></a>
+
+#### \_total
+
+```python
+def _total(parts: list[_Part]) -> Optional[timedelta]
+```
+
+Return the duration the parts add up to, or None when too large.
+
+The sum is exact, rounded once to whole microseconds, half to even
+as a timedelta rounds, so no digit the user typed is lost.
+
+<a id="wizard_ui_bridge.duration_style._broken_rule"></a>
+
+#### \_broken\_rule
+
+```python
+def _broken_rule(format_: DurationFormat, parts: list[_Part],
+                 style: DurationStyle) -> Optional[str]
+```
+
+Return why parts in a format break a style's rules, or None.
+
+<a id="wizard_ui_bridge.duration_style._too_large"></a>
+
+#### \_too\_large
+
+```python
+def _too_large(parts: list[_Part]) -> Optional[str]
+```
+
+Return why the first part at or over its unit's limit is, or None.
+
+<a id="wizard_ui_bridge.duration_style._complete"></a>
+
+#### \_complete
+
+```python
+def _complete(format_: DurationFormat, parts: list[_Part]) -> bool
+```
+
+Return whether a text writes every part from its leading unit.
+
+Only WEEKS and DAYS have parts to leave out; HOURS and SECONDS are a
+single number and CLOCK is always written in full.
+
+<a id="wizard_ui_bridge.duration_style.format_duration"></a>
+
+#### format\_duration
+
+```python
+def format_duration(value: timedelta, style: DurationStyle) -> str
+```
+
+Return a duration written in a style's preferred way.
+
+The text reads back under the style as the same value, except that
+a preferred HOURS rounds to millionths of an hour. Raises ValueError
+for a negative duration, which no text gives.
+
+<a id="wizard_ui_bridge.duration_style._leading_format"></a>
+
+#### \_leading\_format
+
+```python
+def _leading_format(micro: int, style: DurationStyle) -> DurationFormat
+```
+
+Return the format to write a value in, see DurationStyle.preferred.
+
+A preferred WEEKS or DAYS gives way to the smallest accepted format
+that still holds the value, so zero leading parts are left out. The
+hours of a value under a day lead as HOURS only when they are whole
+and short forms are allowed, so no value is rounded.
+
+<a id="wizard_ui_bridge.duration_style._day_parts"></a>
+
+#### \_day\_parts
+
+```python
+def _day_parts(micro: int,
+               style: DurationStyle,
+               lead: bool = False) -> list[str]
+```
+
+Return the day and hour parts of a value under a week.
+
+With short forms a zero part is left out, unless it leads, and whole
+hours are written with 'h'; without them every part is written and
+the hours as a full clock.
+
+<a id="wizard_ui_bridge.duration_style._fraction"></a>
+
+#### \_fraction
+
+```python
+def _fraction(micro: int) -> str
+```
+
+Return the decimals of a count of millionths, or '' for none.
+
+<a id="wizard_ui_bridge.duration_style._seconds_text"></a>
+
+#### \_seconds\_text
+
+```python
+def _seconds_text(micro: int) -> str
+```
+
+Return a value as a plain number of seconds.
+
+<a id="wizard_ui_bridge.duration_style._hours_text"></a>
+
+#### \_hours\_text
+
+```python
+def _hours_text(micro: int) -> str
+```
+
+Return a value as hours with 'h', rounded to millionths of an hour.
+
+A millionth of an hour is 3600 microseconds, and a half rounds up.
+
+<a id="wizard_ui_bridge.duration_style._clock_text"></a>
+
+#### \_clock\_text
+
+```python
+def _clock_text(micro: int) -> str
+```
+
+Return a value as a clock ``HH:MM:SS``, the hours unbounded.
+
+<a id="wizard_ui_bridge.duration_style.rewrite_duration"></a>
+
+#### rewrite\_duration
+
+```python
+def rewrite_duration(text: str, style: DurationStyle) -> str
+```
+
+Return text in the preferred way when a style rewrites its format.
+
+Text that is no valid duration under the style, or whose format is
+not rewritten, is returned unchanged.
+
 <a id="wizard_ui_bridge.factory"></a>
 
 # wizard\_ui\_bridge.factory
@@ -4763,11 +5127,11 @@ Textual form and matrix form and the ask_form_w_fake() fallback all agree
 on the accepted text. Every Ask*Field derives from its Ask*Cell, so each
 function taking a cell takes a field too.
 
-A duration is written as an optional day count and a clock part,
-``<days> d <hours>:<minutes>:<seconds>``, where the seconds may carry a
-decimal fraction, or as a single non-negative number of seconds. Dates,
-times and date-times use the ISO 8601 forms accepted by the standard
-library fromisoformat() parsers.
+A duration is read and written as the DurationStyle of its field or
+cell says, see wizard_ui_bridge.duration_style, so every function that
+turns a typed value into text takes the field or cell too. Dates, times
+and date-times use the ISO 8601 forms accepted by the standard library
+fromisoformat() parsers.
 
 <a id="wizard_ui_bridge._parse.NEW_FIELD_TYPES"></a>
 
@@ -4838,69 +5202,24 @@ Return an ISO date-time from text, or None when not valid.
 
 A time of 24:00 is 00:00 of the next day.
 
-<a id="wizard_ui_bridge._parse.parse_duration"></a>
-
-#### parse\_duration
-
-```python
-def parse_duration(text: str) -> Optional[timedelta]
-```
-
-Return a duration from text, or None when it is not valid.
-
-A lone non-negative number is read as a count of seconds; otherwise
-the text must be ``<hours>:<minutes>:<seconds>`` with an optional
-``<days> d`` prefix, and the seconds may carry a decimal fraction.
-
-<a id="wizard_ui_bridge._parse._timedelta_seconds"></a>
-
-#### \_timedelta\_seconds
-
-```python
-def _timedelta_seconds(seconds: float) -> Optional[timedelta]
-```
-
-Return a duration of seconds seconds, or None when unusable.
-
-<a id="wizard_ui_bridge._parse._timedelta_parts"></a>
-
-#### \_timedelta\_parts
-
-```python
-def _timedelta_parts(groups: tuple[Optional[str], ...]) -> Optional[timedelta]
-```
-
-Return a duration built from matched day and clock groups.
-
-Python refuses to convert a run of digits longer than its integer
-string limit, a ValueError, which is as unusable as an overflow.
-
-<a id="wizard_ui_bridge._parse.format_duration"></a>
-
-#### format\_duration
-
-```python
-def format_duration(value: timedelta) -> str
-```
-
-Return a duration as ``<days> d HH:MM:SS`` with any fraction.
-
 <a id="wizard_ui_bridge._parse.format_new_value"></a>
 
 #### format\_new\_value
 
 ```python
-def format_new_value(value: object) -> str
+def format_new_value(field: AskCell, value: object) -> str
 ```
 
-Return the text a typed value would round-trip from.
+Return the text a typed value of a field or cell round-trips from.
+
+A duration is written in the preferred way of the field's style.
 
 <a id="wizard_ui_bridge._parse.ordered_range_error"></a>
 
 #### ordered\_range\_error
 
 ```python
-def ordered_range_error(minimum: Optional[object],
+def ordered_range_error(field: AskCell, minimum: Optional[object],
                         maximum: Optional[object]) -> str
 ```
 
@@ -4932,42 +5251,33 @@ def __call__(question: str,
 
 Ask for free text and return it, or None for an empty answer.
 
-<a id="wizard_ui_bridge._parse._TypedCell"></a>
-
-## \_TypedCell Objects
-
-```python
-class _TypedCell(Protocol[_OrderedT])
-```
-
-The attributes shared by the ordered typed cells and fields.
-
 <a id="wizard_ui_bridge._parse.ask_typed"></a>
 
 #### ask\_typed
 
 ```python
-def ask_typed(ask_text: _AskText, question: str, field: _TypedCell[_OrderedT],
-              parse: Callable[[str], Optional[_OrderedT]],
-              hint: str) -> Optional[_OrderedT]
+def ask_typed(ask_text: _AskText, question: str,
+              field: AskCell) -> Optional[PrefillValueType]
 ```
 
 Re-ask a typed field or cell through ask_text until it is usable.
 
-The hint is shown after the question and repeated in the parse-error
-message, so a console user learns the accepted text format. An empty
-answer yields the field default, or None when the field is nullable.
-The help text of the field is passed to ask_text as help_text, and
-its start value, formatted as text, as start_value.
+The format hint is shown after the question, so a console user learns
+the accepted text format, and the parse error or range error is the
+reason to re-ask. An empty answer yields the field default, or None
+when the field is nullable. The help text of the field is passed to
+ask_text as help_text, and its start value, formatted as text, as
+start_value.
 
 <a id="wizard_ui_bridge._parse._resolve"></a>
 
 #### \_resolve
 
 ```python
-def _resolve(value: Optional[_OrderedT], minimum: Optional[_OrderedT],
-             maximum: Optional[_OrderedT],
-             hint: str) -> tuple[Optional[_OrderedT], Optional[str]]
+def _resolve(
+        field: AskCell, value: Optional[_OrderedT],
+        minimum: Optional[_OrderedT], maximum: Optional[_OrderedT]
+) -> tuple[Optional[_OrderedT], Optional[str]]
 ```
 
 Return a parsed value and no error, or None and the reason why.
@@ -5001,6 +5311,19 @@ Return the typed value for a typed field's or cell's text, and error.
 A None text is an empty nullable answer, which is valid and has no
 value. Otherwise the text is parsed and range-checked for the field's
 type; the error is the reason to re-ask when the value is not usable.
+
+<a id="wizard_ui_bridge._parse._resolve_duration"></a>
+
+#### \_resolve\_duration
+
+```python
+def _resolve_duration(field: AskDurationCell,
+                      text: str) -> tuple[Optional[timedelta], Optional[str]]
+```
+
+Return a duration cell's value for text and no error, or the error.
+
+The parser's own message tells why text breaks the cell's style.
 
 <a id="wizard_ui_bridge._parse.new_answer"></a>
 
@@ -5061,6 +5384,19 @@ Empty text, or text of only whitespace, is accepted when the field is
 nullable or has a default, and otherwise reports that a value is
 required.
 
+<a id="wizard_ui_bridge._parse.tidy_text"></a>
+
+#### tidy\_text
+
+```python
+def tidy_text(field: AskCell, text: str) -> str
+```
+
+Return the text a field or cell shows once the user leaves it.
+
+A duration holding a valid value in a format its style rewrites gets
+the preferred text for the same value; any other text is kept.
+
 <a id="wizard_ui_bridge._parse.fake_field"></a>
 
 #### fake\_field
@@ -5079,7 +5415,8 @@ the last two as text, and adds the accepted format to the help.
 #### \_formatted
 
 ```python
-def _formatted(value: Optional[_OrderedValue]) -> Optional[str]
+def _formatted(field: AskCell,
+               value: Optional[_OrderedValue]) -> Optional[str]
 ```
 
 Return value as the text a user types for it, or None for None.
@@ -5447,6 +5784,17 @@ def _input_changed(event: Input.Changed) -> None
 ```
 
 React to a change of a text-like cell.
+
+<a id="wizard_ui_bridge._textual_matrix._MatrixApp._input_blurred"></a>
+
+#### \_input\_blurred
+
+```python
+@on(Input.Blurred)
+def _input_blurred(event: Input.Blurred) -> None
+```
+
+Tidy the text of a cell the user has left, see CellInput.tidy().
 
 <a id="wizard_ui_bridge._textual_matrix._MatrixApp._select_changed"></a>
 
@@ -6646,7 +6994,7 @@ Validate the shown answers as the caller's validator would.
 #### \_convert\_prefills
 
 ```python
-def _convert_prefills(is_fake: list[bool],
+def _convert_prefills(fields: list[AskField], is_fake: list[bool],
                       prefills: PrefillValues) -> PrefillValues
 ```
 
@@ -8015,6 +8363,17 @@ def _input_changed(event: Input.Changed) -> None
 
 React to a text, integer or path field change.
 
+<a id="wizard_ui_bridge.textual_bridge._FormApp._input_blurred"></a>
+
+#### \_input\_blurred
+
+```python
+@on(Input.Blurred)
+def _input_blurred(event: Input.Blurred) -> None
+```
+
+Tidy the text of a field the user has left, see CellInput.tidy().
+
 <a id="wizard_ui_bridge.textual_bridge._FormApp._select_changed"></a>
 
 #### \_select\_changed
@@ -8597,6 +8956,21 @@ The value has been checked against the cell type, see
 wizard_ui_bridge.form_helpers.prefill_value(). Setting the widget
 value raises the framework's change event, so the screen updates
 as if the user had typed it; an equal value raises none.
+
+<a id="wizard_ui_bridge._textual_cell.CellInput.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite the text of a text input the user has left, if needed.
+
+A duration holding a valid value is rewritten into the preferred
+way of its style when its style asks for it, see
+wizard_ui_bridge._parse.tidy_text(). Setting the value raises
+Input.Changed, so the answer refreshes as after typing.
 
 <a id="wizard_ui_bridge._textual_cell.CellInput.set_enabled"></a>
 

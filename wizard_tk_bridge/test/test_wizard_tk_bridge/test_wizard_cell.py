@@ -6,20 +6,22 @@
 
 import tkinter as tk
 from tkinter import ttk
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
 import pytest
 from wizard_ui_bridge import AskCell, PathAskOptions, PrefillValueType, \
     AskLabelCell, AskTextCell, AskIntCell, AskPathCell, AskYesNoCell, \
     AskChoiceCell, AskMultiChoiceCell, AskFloatCell, AskDateCell, \
-    AskDateTimeCell, AskDurationCell, AskTimeCell
+    AskDateTimeCell, AskDurationCell, AskTimeCell, DurationFormat, \
+    DurationStyle
 from wizard_ui_bridge.bridge_helpers import INT_ERROR as _INT_ERROR, \
     int_text, multi_count_error, out_of_range, range_error, text_answer
 from wizard_tk_bridge.wizard_cell import INT_WIDTH, CellInput, \
     HelpTooltip, build_input, int_answer, scroll_into_view, scrolled_editor, \
     tooltip_text, view_start, _inside, _set_combo, _set_entry_text, \
     _set_multi
+from wizard_tk_bridge.wizard_pick_row import HintEntry
 from .gui_test_helpers import find_widgets, gui_root, set_entry
 
 
@@ -360,6 +362,30 @@ def test_cell_typed_enabled() -> None:
         built.set_enabled(False)
         entry = find_widgets(built.widget.master, tk.Entry)[0]
         assert str(entry.cget('state')) == 'disabled'
+
+
+def test_cell_duration_style() -> None:
+    """Test a duration cell writes, reads and tidies text by its style.
+
+    The style shows a clock and rewrites hours typed with 'h', so leaving
+    the entry after typing '5.5 h' shows '05:30:00' and reports a change.
+    """
+    style = DurationStyle(accepted=frozenset({DurationFormat.HOURS,
+                                              DurationFormat.CLOCK}),
+                          preferred=DurationFormat.CLOCK,
+                          rewritten=frozenset({DurationFormat.HOURS}))
+    with gui_root() as root:
+        cell = AskDurationCell(None, duration_style=style, nullable=True)
+        built, changes = _input(root, cell)
+        assert isinstance(built.typed, HintEntry)
+        built.write(timedelta(days=1))
+        assert built.typed.text() == '24:00:00'
+        built.typed.set_text('5.5 h')
+        # pylint: disable-next=protected-access
+        built.typed._focus_out()
+        assert built.typed.text() == '05:30:00'
+        assert built.value() == timedelta(hours=5, minutes=30)
+        assert changes == [1]
 
 
 @pytest.mark.parametrize('cell, expected', [

@@ -1,5 +1,10 @@
 #! /usr/local/bin/python3
-"""Tests for the typed form field parsing and formatting helpers."""
+"""Tests for the typed form field parsing and formatting helpers.
+
+The duration grammar is the public module wizard_ui_bridge.duration_style,
+tested with that package; here a duration field is checked to read, write
+and tidy its text through its style.
+"""
 
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
@@ -8,12 +13,18 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Callable, Optional
 import pytest
 from wizard_ui_bridge import AskField, AskTextField, AskFloatField, \
-    AskDateField, AskTimeField, AskDateTimeField, AskDurationField
+    AskDateField, AskTimeField, AskDateTimeField, AskDurationField, \
+    DurationFormat, DurationStyle
 from wizard_ui_bridge.form_defs import value_out_of_range
 from wizard_tk_bridge.wizard_typed import calendar_seed, combined_text, \
-    date_of, default_text, field_hint, format_duration, format_value, \
-    is_typed, ordered_range_error, parse_date, parse_datetime, \
-    parse_duration, parse_float, parse_time, typed_error, typed_value
+    date_of, default_text, field_hint, format_value, is_typed, \
+    ordered_range_error, parse_date, parse_datetime, parse_float, \
+    parse_time, tidy_text, typed_error, typed_value
+
+_CLOCK = DurationStyle(accepted=frozenset({DurationFormat.CLOCK,
+                                           DurationFormat.HOURS}),
+                       preferred=DurationFormat.CLOCK,
+                       rewritten=frozenset({DurationFormat.HOURS}))
 
 
 @pytest.mark.parametrize('text, expected', [
@@ -49,50 +60,25 @@ def test_parse_datetime(text: str, expected: Optional[datetime]) -> None:
     assert parse_datetime(text) == expected
 
 
-@pytest.mark.parametrize('text, expected', [
-    ('90', timedelta(seconds=90)),
-    ('1 d 02:30:00', timedelta(days=1, hours=2, minutes=30)),
-    ('02:30:00', timedelta(hours=2, minutes=30)),
-    ('00:00:01.5', timedelta(seconds=1.5)), ('-5', None), ('bad', None)])
-def test_parse_duration(text: str, expected: Optional[timedelta]) -> None:
-    """Test parse_duration reads the two accepted duration forms."""
-    assert parse_duration(text) == expected
-
-
-@pytest.mark.parametrize('text', ['1e308', '999999999999 d 00:00:00',
-                                  '9' * 5000 + ' d 00:00:00',
-                                  '9' * 5000 + ':00:00'])
 # pylint: enable=duplicate-code
-def test_duration_overflow(text: str) -> None:
-    """Test a duration too large for a timedelta reports None.
-
-    A lone seconds count and a day-and-clock form both overflow the
-    timedelta constructor, and each reports None rather than raising. So
-    does a run of digits longer than Python converts to an integer.
-    """
-    assert parse_duration(text) is None
-
-
-@pytest.mark.parametrize('value, expected', [
-    (timedelta(hours=1), '0 d 01:00:00'),
-    (timedelta(days=1, hours=2, minutes=30), '1 d 02:30:00'),
-    (timedelta(seconds=1, microseconds=500000), '0 d 00:00:01.5')])
-def test_format_duration(value: timedelta, expected: str) -> None:
-    """Test format_duration writes the days and clock parts."""
-    assert format_duration(value) == expected
-
-
-def test_format_value_kinds() -> None:
-    """Test format_value renders durations specially and others plainly."""
-    assert format_value(timedelta(hours=1)) == '0 d 01:00:00'
-    assert format_value(2.5) == '2.5'
-    assert format_value(date(2026, 7, 24)) == '2026-07-24'
+@pytest.mark.parametrize('field, value, expected', [
+    (AskDurationField('l', None), timedelta(hours=1), '1 h'),
+    (AskDurationField('l', None), timedelta(days=1, hours=2, minutes=30),
+     '1 d 02:30:00'),
+    (AskDurationField('l', None, duration_style=_CLOCK), timedelta(days=1),
+     '24:00:00'),
+    (AskFloatField('n', None), 2.5, '2.5'),
+    (AskDateField('d', None), date(2026, 7, 24), '2026-07-24')])
+def test_format_value(field: AskField, value: object, expected: str) -> None:
+    """Test format_value writes a duration in its style, others plainly."""
+    assert format_value(field, value) == expected
 
 
 def test_duration_round_trip() -> None:
-    """Test a formatted duration parses back to the same value."""
+    """Test a formatted duration reads back as the same value."""
+    field = AskDurationField('l', None)
     value = timedelta(days=2, hours=3, minutes=4, seconds=5)
-    assert parse_duration(format_duration(value)) == value
+    assert typed_value(field, format_value(field, value)) == value
 
 
 @pytest.mark.parametrize('field, hint', [
@@ -101,8 +87,10 @@ def test_duration_round_trip() -> None:
     (AskTimeField('t', None), 'a time as HH:MM or HH:MM:SS'),
     (AskDateTimeField('e', None),
      'a date and time as YYYY-MM-DD HH:MM:SS'),
-    (AskDurationField('l', None), "a duration as '<days> d HH:MM:SS' "
-     'or a number of seconds')])
+    (AskDurationField('l', None), "a duration as '<w> w <d> d HH:MM:SS', "
+     "'<d> d HH:MM:SS', '<h> h', 'HH:MM:SS' or a number of seconds"),
+    (AskDurationField('l', None, duration_style=_CLOCK),
+     "a duration as '<h> h' or 'HH:MM:SS'")])
 def test_field_hint(field: AskField, hint: str) -> None:
     """Test each typed field reports its accepted-format hint."""
     assert field_hint(field) == hint
@@ -129,7 +117,7 @@ def test_value_out_of_range() -> None:
 def test_ordered_range_error(lo: Optional[float], hi: Optional[float],
                              needle: str) -> None:
     """Test the ordered range error names the bounds that apply."""
-    assert needle in ordered_range_error(lo, hi)
+    assert needle in ordered_range_error(AskFloatField('n', None), lo, hi)
 
 
 def test_typed_value_default() -> None:
@@ -180,11 +168,32 @@ def test_typed_value_kinds(field: AskField, text: str, value: object) -> None:
     (AskDateTimeField('e', None, min_value=datetime(2026, 1, 1)),
      '2025-12-31 09:00:00', 'at least 2026-01-01'),
     (AskDurationField('l', None, max_value=timedelta(hours=1)), '02:00:00',
-     'at most 0 d 01:00:00')])
+     'at most 1 h'),
+    (AskDurationField('l', None, duration_style=_CLOCK), '1 d',
+     'Please enter 24:00:00 instead: days are not accepted here.')])
 def test_typed_range_kinds(field: AskField, text: str, needle: str) -> None:
     """Test each typed kind reports an out-of-range value by its bound."""
     message = typed_error(field, text)
     assert message is not None and needle in message
+
+
+@pytest.mark.parametrize('field, text, expected', [
+    (AskDurationField('l', None, duration_style=_CLOCK), '5.5 h',
+     '05:30:00'),
+    (AskDurationField('l', None, duration_style=_CLOCK), '5:0:0', '5:0:0'),
+    (AskDurationField('l', None, duration_style=_CLOCK), 'x', 'x'),
+    (AskDurationField('l', None, duration_style=_CLOCK,
+                      max_value=timedelta(hours=1)), '5 h', '5 h'),
+    (AskDurationField('l', None), '30:00:00', '30:00:00'),
+    (AskFloatField('n', None), '1.50', '1.50')])
+def test_tidy_text(field: AskField, text: str, expected: str) -> None:
+    """Test only a valid duration in a rewritten format is tidied.
+
+    A clock is accepted but not rewritten by the style, text that is no
+    duration or out of range is kept for the user to fix, and the
+    default style rewrites nothing.
+    """
+    assert tidy_text(field, text) == expected
 
 
 def test_default_text() -> None:
@@ -192,6 +201,9 @@ def test_default_text() -> None:
     timed = AskTimeField('t', None, default=time(9, 0))
     assert default_text(timed) == '09:00:00'
     assert default_text(AskFloatField('n', None)) == ''
+    assert default_text(AskDurationField('l', None, duration_style=_CLOCK,
+                                         start_value=timedelta(hours=2))) \
+        == '02:00:00'
 
 
 @pytest.mark.parametrize('value, expected', [

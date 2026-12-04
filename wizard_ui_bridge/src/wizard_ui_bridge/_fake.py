@@ -169,7 +169,7 @@ class _Wrapped:
         self.disabled = set(base.disable_row_idxs)
         typed = tuple(valid_prefills(self._fields, changed,
                                      base.prefill_values))
-        prefills = _convert_prefills(self._is_fake, typed)
+        prefills = _convert_prefills(self._fields, self._is_fake, typed)
         if not base.is_valid:
             return PartFormValidationResult(False, base.message,
                                             base.disable_row_idxs, prefills)
@@ -180,13 +180,13 @@ class _Wrapped:
             base.disable_row_idxs, prefills)
 
 
-def _convert_prefills(is_fake: list[bool],
+def _convert_prefills(fields: list[AskField], is_fake: list[bool],
                       prefills: PrefillValues) -> PrefillValues:
     """Return checked prefills with faked rows' values turned into text."""
     converted: list[tuple[int, PrefillValueType]] = []
     for index, value in prefills:
         if is_fake[index]:
-            converted.append((index, format_new_value(value)))
+            converted.append((index, format_new_value(fields[index], value)))
         else:
             converted.append((index, value))
     return tuple(converted)

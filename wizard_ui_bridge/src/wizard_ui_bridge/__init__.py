@@ -15,7 +15,8 @@ naming the extra to install.
 
 Helpers for implementing a bridge of your own are in the modules
 wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
-wizard_ui_bridge.matrix_helpers.
+wizard_ui_bridge.matrix_helpers. How a duration is written, read back
+and shown is in the module wizard_ui_bridge.duration_style.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -27,6 +28,7 @@ from wizard_ui_bridge.arg_types import PartialCheck, TableCell, \
     PathAskOptions, TableColumn, WizardAbort, WizardBack, WizardCancelLevel, \
     WizardNavigation, WizardPathKind
 from wizard_ui_bridge.console import WizardUiBridgeConsole
+from wizard_ui_bridge.duration_style import DurationFormat, DurationStyle
 from wizard_ui_bridge.form_defs import AskField, AskFields, AnswerField, \
     AnswerFields, LiveFormValidator, PartialFormValidator, \
     PartFormValidationResult, PrefillValues, AskTextField, AskIntField, \
@@ -77,7 +79,8 @@ __all__ = ['WizardUiBridge', 'WizardUiBridgeConsole', 'WizardUiBridgeTextual',
            'AskTextField', 'AskIntField', 'AskPathField', 'AskYesNoField',
            'AskChoiceField', 'AskMultiChoiceField', 'AskFloatField',
            'AskDateField', 'AskTimeField', 'AskDateTimeField',
-           'AskDurationField', 'AnswerTextField',
+           'AskDurationField', 'DurationFormat', 'DurationStyle',
+           'AnswerTextField',
            'AnswerIntField', 'AnswerPathField', 'AnswerYesNoField',
            'AnswerChoiceField', 'AnswerMultiChoiceField', 'AnswerFloatField',
            'AnswerDateField', 'AnswerTimeField', 'AnswerDateTimeField',

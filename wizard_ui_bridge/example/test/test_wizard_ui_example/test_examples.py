@@ -205,6 +205,17 @@ def test_schedule_duration() -> None:
     assert 'Price: 5.0' in summary
 
 
+def test_schedule_style() -> None:
+    """The duration style refuses seconds and suggests the shown way."""
+    lines = ['Talk', '2024-06-15', '10:00', '5400', '1.5 h', '', '', '5']
+    summary, output, errors = drive(e06_typed_form.collect_and_summarize,
+                                    lines)
+    assert summary is not None
+    assert 'Ends at: 2024-06-15 11:30:00' in summary
+    assert 'Please enter 01:30:00 instead' in errors
+    assert '[1 h]' in output
+
+
 def test_schedule_date_reask() -> None:
     """A bad date is re-asked before the schedule is summarized."""
     lines = ['', 'not-a-date', '2024-06-15', '', '', '', '', '']

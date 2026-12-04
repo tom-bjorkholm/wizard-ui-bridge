@@ -291,6 +291,13 @@ class _FormApp(_NavApp[list[AnswerField]]):
         """React to a text, integer or path field change."""
         self._changed(event.input.id)
 
+    @on(Input.Blurred)
+    def _input_blurred(self, event: Input.Blurred) -> None:
+        """Tidy the text of a field the user has left, see CellInput.tidy()."""
+        index = _field_index(event.input.id)
+        if index is not None:
+            self._inputs[index].tidy()
+
     @on(Select.Changed)
     def _select_changed(self, event: Select.Changed) -> None:
         """React to a choice drop-down change."""

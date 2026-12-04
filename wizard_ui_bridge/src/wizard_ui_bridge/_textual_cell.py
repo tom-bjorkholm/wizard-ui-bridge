@@ -47,7 +47,7 @@ from wizard_ui_bridge.matrix_cell_defs import AnswerCell, AskCell, \
     AskMultiChoiceCell, AskDateCell, AskDateTimeCell, PrefillValueType
 from wizard_ui_bridge._calendar import _CalendarScreen
 from wizard_ui_bridge._parse import NEW_CELL_TYPES, error_from_text, \
-    format_new_value, value_from_text
+    format_new_value, tidy_text, value_from_text
 from wizard_ui_bridge._path import _PickerScreen
 from wizard_ui_bridge._textual_widgets import _calendar_setup, \
     _combined_text, _preselected, plain_tooltip
@@ -148,7 +148,7 @@ class CellInput:
         """
         widget = self.main
         if isinstance(widget, Input):
-            widget.value = format_new_value(value)
+            widget.value = format_new_value(self.cell, value)
         elif isinstance(widget, Checkbox):
             assert isinstance(value, bool)
             widget.value = value
@@ -159,6 +159,19 @@ class CellInput:
             assert isinstance(widget, SelectionList)
             assert isinstance(value, (list, tuple))
             _set_multi(widget, self.cell, value)
+
+    def tidy(self) -> None:
+        """Rewrite the text of a text input the user has left, if needed.
+
+        A duration holding a valid value is rewritten into the preferred
+        way of its style when its style asks for it, see
+        wizard_ui_bridge._parse.tidy_text(). Setting the value raises
+        Input.Changed, so the answer refreshes as after typing.
+        """
+        if isinstance(self.main, Input):
+            tidied = tidy_text(self.cell, self.main.value)
+            if tidied != self.main.value:
+                self.main.value = tidied
 
     def set_enabled(self, enabled: bool) -> None:
         """Enable or disable the input and any button beside it."""
@@ -260,7 +273,7 @@ def _start_text(cell: AskCell) -> Optional[str]:
     """
     if isinstance(cell, NEW_CELL_TYPES):
         start = cell.start_or_default
-        return '' if start is None else format_new_value(start)
+        return '' if start is None else format_new_value(cell, start)
     if isinstance(cell, AskTextCell):
         return cell.start_or_default or ''
     if isinstance(cell, AskIntCell):

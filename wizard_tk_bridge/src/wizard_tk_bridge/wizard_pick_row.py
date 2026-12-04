@@ -49,12 +49,21 @@ class TypedInput(Protocol):
 
 
 class HintEntry:
-    """A text entry showing a greyed format hint while it is empty."""
+    """A text entry showing a greyed format hint while it is empty.
 
+    When the user leaves the entry with text in it, an optional tidy
+    function may replace the text, such as a duration rewritten into its
+    preferred way; a replaced text is reported through on_change.
+    """
+
+    # pylint: disable-next=too-many-arguments
     def __init__(self, parent: tk.Misc, hint: str, initial: str,
-                 on_change: Callable[[], None]) -> None:
+                 on_change: Callable[[], None], *,
+                 tidy: Optional[Callable[[str], str]] = None) -> None:
         """Build the entry, showing initial text or the greyed hint."""
         self._hint = hint
+        self._on_change = on_change
+        self._tidy = tidy
         self._placeholder = False
         self.entry = tk.Entry(parent, width=ENTRY_WIDTH)
         style_input(self.entry)
@@ -104,10 +113,17 @@ class HintEntry:
             self.entry.configure(fg=NORMAL_FG)
 
     def _focus_out(self) -> None:
-        """Restore the greyed hint when the entry is left empty."""
-        if self.entry.get() == '':
-            self.entry.delete(0, 'end')
+        """Restore the greyed hint when left empty, else tidy the text."""
+        if self._placeholder:
+            return
+        text = self.entry.get()
+        if text == '':
             self._show_hint()
+            return
+        tidied = text if self._tidy is None else self._tidy(text)
+        if tidied != text:
+            self.set_text(tidied)
+            self._on_change()
 
 
 class PickRow:

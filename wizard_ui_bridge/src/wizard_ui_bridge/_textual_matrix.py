@@ -189,6 +189,13 @@ class _MatrixApp(_NavApp[AnswerCells]):
         """React to a change of a text-like cell."""
         self._changed(event.input.id)
 
+    @on(Input.Blurred)
+    def _input_blurred(self, event: Input.Blurred) -> None:
+        """Tidy the text of a cell the user has left, see CellInput.tidy()."""
+        cell_input = self._input_of(event.input.id)
+        if cell_input is not None:
+            cell_input.tidy()
+
     @on(Select.Changed)
     def _select_changed(self, event: Select.Changed) -> None:
         """React to a change of a choice cell."""

@@ -99,7 +99,7 @@ def test_duration_default() -> None:
     field = AskDurationField('L', None, default=timedelta(hours=1))
     values, out, _ = _run('\n', [field])
     assert values == [timedelta(hours=1)]
-    assert '[0 d 01:00:00]' in out
+    assert '[1 h]' in out
 
 
 def test_hint_in_question() -> None:

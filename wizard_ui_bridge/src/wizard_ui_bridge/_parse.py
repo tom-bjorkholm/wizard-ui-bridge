@@ -9,11 +9,11 @@ Textual form and matrix form and the ask_form_w_fake() fallback all agree
 on the accepted text. Every Ask*Field derives from its Ask*Cell, so each
 function taking a cell takes a field too.
 
-A duration is written as an optional day count and a clock part,
-``<days> d <hours>:<minutes>:<seconds>``, where the seconds may carry a
-decimal fraction, or as a single non-negative number of seconds. Dates,
-times and date-times use the ISO 8601 forms accepted by the standard
-library fromisoformat() parsers.
+A duration is read and written as the DurationStyle of its field or
+cell says, see wizard_ui_bridge.duration_style, so every function that
+turns a typed value into text takes the field or cell too. Dates, times
+and date-times use the ISO 8601 forms accepted by the standard library
+fromisoformat() parsers.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -22,7 +22,7 @@ library fromisoformat() parsers.
 import math
 import re
 from datetime import date, datetime, time, timedelta
-from typing import Callable, Optional, Protocol, TypeVar
+from typing import Optional, Protocol, TypeVar
 from wizard_ui_bridge.matrix_cell_defs import has_time_zone, \
     value_out_of_range, _OrderedValue, PrefillValueType, AskCell, \
     AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell
@@ -30,6 +30,8 @@ from wizard_ui_bridge.form_defs import AskField, AnswerField, AskTextField, \
     AskFloatField, AskDateField, AskTimeField, AskDateTimeField, \
     AskDurationField, AnswerFloatField, AnswerDateField, AnswerTimeField, \
     AnswerDateTimeField, AnswerDurationField
+from wizard_ui_bridge.duration_style import duration_hint, format_duration, \
+    parse_duration, rewrite_duration
 from wizard_ui_bridge._help import help_kwargs
 from wizard_ui_bridge._start import start_args
 
@@ -37,7 +39,6 @@ FLOAT_HINT = 'a number'
 DATE_HINT = 'a date as YYYY-MM-DD'
 TIME_HINT = 'a time as HH:MM or HH:MM:SS'
 DATETIME_HINT = 'a date and time as YYYY-MM-DD HH:MM:SS'
-DURATION_HINT = "a duration as '<days> d HH:MM:SS' or a number of seconds"
 
 NEW_FIELD_TYPES = (AskFloatField, AskDateField, AskTimeField,
                    AskDateTimeField, AskDurationField)
@@ -48,7 +49,6 @@ NEW_CELL_TYPES = (AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell,
 """The typed cell classes, each the base of one of NEW_FIELD_TYPES."""
 
 _OrderedT = TypeVar('_OrderedT', bound=_OrderedValue)
-_DURATION_RE = re.compile(r'^(?:(\d+)\s*d\s+)?(\d+):(\d+):(\d+(?:\.\d+)?)$')
 # A time of day of 24:00, the end of a day, with optional zero seconds,
 # not a part of a longer clock or of a time zone offset.
 _DAY_END_RE = re.compile(r'(?<![\d:+-])24:00(?::00(?:\.0+)?)?(?![\d:.])')
@@ -105,68 +105,22 @@ def parse_datetime(text: str) -> Optional[datetime]:
         return None
 
 
-def parse_duration(text: str) -> Optional[timedelta]:
-    """Return a duration from text, or None when it is not valid.
+def format_new_value(field: AskCell, value: object) -> str:
+    """Return the text a typed value of a field or cell round-trips from.
 
-    A lone non-negative number is read as a count of seconds; otherwise
-    the text must be ``<hours>:<minutes>:<seconds>`` with an optional
-    ``<days> d`` prefix, and the seconds may carry a decimal fraction.
+    A duration is written in the preferred way of the field's style.
     """
-    stripped = text.strip()
-    seconds = parse_float(stripped)
-    if seconds is not None:
-        return _timedelta_seconds(seconds)
-    match = _DURATION_RE.match(stripped)
-    return None if match is None else _timedelta_parts(match.groups())
-
-
-def _timedelta_seconds(seconds: float) -> Optional[timedelta]:
-    """Return a duration of seconds seconds, or None when unusable."""
-    if seconds < 0:
-        return None
-    try:
-        return timedelta(seconds=seconds)
-    except OverflowError:
-        return None
-
-
-def _timedelta_parts(groups: tuple[Optional[str], ...]) -> Optional[timedelta]:
-    """Return a duration built from matched day and clock groups.
-
-    Python refuses to convert a run of digits longer than its integer
-    string limit, a ValueError, which is as unusable as an overflow.
-    """
-    days, hours, minutes, seconds = groups
-    assert hours is not None and minutes is not None and seconds is not None
-    try:
-        return timedelta(days=int(days or 0), hours=int(hours),
-                         minutes=int(minutes), seconds=float(seconds))
-    except (OverflowError, ValueError):
-        return None
-
-
-def format_duration(value: timedelta) -> str:
-    """Return a duration as ``<days> d HH:MM:SS`` with any fraction."""
-    hours, rest = divmod(value.seconds, 3600)
-    minutes, seconds = divmod(rest, 60)
-    text = f'{value.days} d {hours:02d}:{minutes:02d}:{seconds:02d}'
-    if value.microseconds:
-        return f'{text}.{value.microseconds:06d}'.rstrip('0')
-    return text
-
-
-def format_new_value(value: object) -> str:
-    """Return the text a typed value would round-trip from."""
-    if isinstance(value, timedelta):
-        return format_duration(value)
+    if isinstance(field, AskDurationCell):
+        assert isinstance(value, timedelta)
+        return format_duration(value, field.duration_style)
     return str(value)
 
 
-def ordered_range_error(minimum: Optional[object],
+def ordered_range_error(field: AskCell, minimum: Optional[object],
                         maximum: Optional[object]) -> str:
     """Return the message shown when a typed value is out of range."""
-    low = None if minimum is None else format_new_value(minimum)
-    high = None if maximum is None else format_new_value(maximum)
+    low = None if minimum is None else format_new_value(field, minimum)
+    high = None if maximum is None else format_new_value(field, maximum)
     if low is None:
         return f'Please enter a value at most {high}.'
     if high is None:
@@ -186,32 +140,22 @@ class _AskText(Protocol):
         """Ask for free text and return it, or None for an empty answer."""
 
 
-# pylint: disable-next=too-few-public-methods
-class _TypedCell(Protocol[_OrderedT]):
-    """The attributes shared by the ordered typed cells and fields."""
-
-    help_text: Optional[str]
-    nullable: bool
-    default: Optional[_OrderedT]
-    min_value: Optional[_OrderedT]
-    max_value: Optional[_OrderedT]
-    start_value: Optional[_OrderedT]
-
-
-def ask_typed(ask_text: _AskText, question: str, field: _TypedCell[_OrderedT],
-              parse: Callable[[str], Optional[_OrderedT]],
-              hint: str) -> Optional[_OrderedT]:
+def ask_typed(ask_text: _AskText, question: str,
+              field: AskCell) -> Optional[PrefillValueType]:
     """Re-ask a typed field or cell through ask_text until it is usable.
 
-    The hint is shown after the question and repeated in the parse-error
-    message, so a console user learns the accepted text format. An empty
-    answer yields the field default, or None when the field is nullable.
-    The help text of the field is passed to ask_text as help_text, and
-    its start value, formatted as text, as start_value.
+    The format hint is shown after the question, so a console user learns
+    the accepted text format, and the parse error or range error is the
+    reason to re-ask. An empty answer yields the field default, or None
+    when the field is nullable. The help text of the field is passed to
+    ask_text as help_text, and its start value, formatted as text, as
+    start_value.
     """
-    question = f'{question} ({hint})'
-    start, default = _formatted(field.start_value), _formatted(field.default)
-    args = start_args(ask_text, start, default, field.nullable)
+    assert isinstance(field, NEW_CELL_TYPES)
+    question = f'{question} ({field_hint(field)})'
+    start = _formatted(field, field.start_value)
+    args = start_args(ask_text, start, _formatted(field, field.default),
+                      field.nullable)
     reason: Optional[str] = None
     extra = help_kwargs(ask_text, field.help_text)
     while True:
@@ -219,23 +163,23 @@ def ask_typed(ask_text: _AskText, question: str, field: _TypedCell[_OrderedT],
                         **args.kwargs, **extra)
         if text is None:
             return None
-        value, reason = _resolve(parse(text), field.min_value, field.max_value,
-                                 hint)
+        value, reason = resolve_new(field, text)
         if reason is None:
             return value
 
 
-def _resolve(value: Optional[_OrderedT], minimum: Optional[_OrderedT],
-             maximum: Optional[_OrderedT],
-             hint: str) -> tuple[Optional[_OrderedT], Optional[str]]:
+def _resolve(field: AskCell, value: Optional[_OrderedT],
+             minimum: Optional[_OrderedT], maximum: Optional[_OrderedT]
+             ) -> tuple[Optional[_OrderedT], Optional[str]]:
     """Return a parsed value and no error, or None and the reason why."""
+    hint = field_hint(field)
     if value is None:
         return (None, f'Please enter {hint}.')
     zone = _zone_error(value, minimum, maximum, hint)
     if zone is not None:
         return (None, zone)
     if value_out_of_range(value, minimum, maximum):
-        return (None, ordered_range_error(minimum, maximum))
+        return (None, ordered_range_error(field, minimum, maximum))
     return (value, None)
 
 
@@ -264,20 +208,32 @@ def resolve_new(field: AskCell, text: Optional[str]
     if text is None:
         return (None, None)
     if isinstance(field, AskFloatCell):
-        return _resolve(parse_float(text), field.min_value, field.max_value,
-                        FLOAT_HINT)
+        return _resolve(field, parse_float(text), field.min_value,
+                        field.max_value)
     if isinstance(field, AskDateCell):
-        return _resolve(parse_date(text), field.min_value, field.max_value,
-                        DATE_HINT)
+        return _resolve(field, parse_date(text), field.min_value,
+                        field.max_value)
     if isinstance(field, AskTimeCell):
-        return _resolve(parse_time(text), field.min_value, field.max_value,
-                        TIME_HINT)
+        return _resolve(field, parse_time(text), field.min_value,
+                        field.max_value)
     if isinstance(field, AskDateTimeCell):
-        return _resolve(parse_datetime(text), field.min_value, field.max_value,
-                        DATETIME_HINT)
+        return _resolve(field, parse_datetime(text), field.min_value,
+                        field.max_value)
     assert isinstance(field, AskDurationCell)
-    return _resolve(parse_duration(text), field.min_value, field.max_value,
-                    DURATION_HINT)
+    return _resolve_duration(field, text)
+
+
+def _resolve_duration(field: AskDurationCell, text: str
+                      ) -> tuple[Optional[timedelta], Optional[str]]:
+    """Return a duration cell's value for text and no error, or the error.
+
+    The parser's own message tells why text breaks the cell's style.
+    """
+    try:
+        value = parse_duration(text, field.duration_style)[0]
+    except ValueError as error:
+        return (None, str(error))
+    return _resolve(field, value, field.min_value, field.max_value)
 
 
 def new_answer(field: AskField, value: Optional[object]) -> AnswerField:
@@ -310,7 +266,7 @@ def field_hint(field: AskCell) -> str:
     if isinstance(field, AskDateTimeCell):
         return DATETIME_HINT
     assert isinstance(field, AskDurationCell)
-    return DURATION_HINT
+    return duration_hint(field.duration_style)
 
 
 def _new_bounds(field: AskCell) -> tuple[bool, Optional[PrefillValueType]]:
@@ -347,6 +303,18 @@ def error_from_text(field: AskCell, text: str) -> Optional[str]:
     return f'Please enter {field_hint(field)}.'
 
 
+def tidy_text(field: AskCell, text: str) -> str:
+    """Return the text a field or cell shows once the user leaves it.
+
+    A duration holding a valid value in a format its style rewrites gets
+    the preferred text for the same value; any other text is kept.
+    """
+    if not isinstance(field, AskDurationCell) or \
+            error_from_text(field, text) is not None:
+        return text
+    return rewrite_duration(text, field.duration_style)
+
+
 def fake_field(field: AskField) -> AskTextField:
     """Return the text field used to fake an unsupported typed field.
 
@@ -361,10 +329,11 @@ def fake_field(field: AskField) -> AskTextField:
     return AskTextField(short_question=field.short_question,
                         help_text=help_text, width=field.width,
                         nullable=field.nullable,
-                        default=_formatted(field.default),
-                        start_value=_formatted(field.start_value))
+                        default=_formatted(field, field.default),
+                        start_value=_formatted(field, field.start_value))
 
 
-def _formatted(value: Optional[_OrderedValue]) -> Optional[str]:
+def _formatted(field: AskCell,
+               value: Optional[_OrderedValue]) -> Optional[str]:
     """Return value as the text a user types for it, or None for None."""
-    return None if value is None else format_new_value(value)
+    return None if value is None else format_new_value(field, value)
