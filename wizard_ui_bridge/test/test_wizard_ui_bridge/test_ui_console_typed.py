@@ -4,7 +4,8 @@
 The base ask_form() drives the console bridge, so these tests check that
 a float, date, time, date-time or duration field is asked through
 ask_text(), parsed, range-checked and re-asked on the console. The prompt
-appears on stdout and a re-ask reason on stderr.
+appears on stdout and a re-ask reason on stderr. The re-ask loop itself,
+ask_typed(), is also checked with a scripted ask_text().
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -12,12 +13,13 @@ appears on stdout and a re-ask reason on stderr.
 
 from datetime import date, datetime, time, timedelta
 from io import StringIO
-from typing import Optional
+from typing import Callable, Optional
 
 import pytest
 
 from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
     AskTimeField, AskDateTimeField, AskDurationField, WizardUiBridgeConsole
+from wizard_ui_bridge._ask_cell import ask_typed
 from .form_field_support import all_ask_fields, unknown_field, \
     nullable_choice_field
 
@@ -114,3 +116,36 @@ def test_supports_fields() -> None:
     assert all(bridge.supports_form_field(f) for f in all_ask_fields())
     assert not bridge.supports_form_field(unknown_field())
     assert bridge.supports_form_field(nullable_choice_field())
+
+
+def _reader(answers: list[Optional[str]]) -> Callable[..., Optional[str]]:
+    """Return an ask_text stand-in yielding the scripted answers."""
+    remaining = list(answers)
+
+    def ask_text(question: str, re_ask_reason: Optional[str] = None,
+                 nullable: bool = False, *, default: Optional[str] = None,
+                 help_text: Optional[str] = None) -> Optional[str]:
+        _ = (question, re_ask_reason, nullable, default, help_text)
+        return remaining.pop(0)
+    return ask_text
+
+
+def test_ask_typed_reask() -> None:
+    """ask_typed re-asks until the entered text parses in range."""
+    field = AskFloatField('R', None, min_value=0.0, max_value=10.0)
+    reader = _reader(['abc', '99', '3.5'])
+    assert ask_typed(reader, 'R', field) == 3.5
+
+
+def test_ask_typed_nullable() -> None:
+    """ask_typed returns None for an empty nullable answer."""
+    field = AskFloatField('R', None, nullable=True)
+    reader = _reader([None])
+    assert ask_typed(reader, 'R', field) is None
+
+
+def test_ask_typed_zone() -> None:
+    """ask_typed re-asks a time unlike its bounds until one is alike."""
+    field = AskTimeField('T', None, max_value=time(17))
+    reader = _reader(['12:00Z', '12:00'])
+    assert ask_typed(reader, 'T', field) == time(12)

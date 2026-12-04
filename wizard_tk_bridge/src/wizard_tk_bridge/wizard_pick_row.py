@@ -21,9 +21,9 @@ import tkinter as tk
 from datetime import date
 from typing import Callable, Optional, Protocol
 from wizard_ui_bridge import AskCell
+from wizard_ui_bridge.calendar_helpers import calendar_seed, combined_text
 from wizard_tk_bridge.gui_style import style_input
 from wizard_tk_bridge.wizard_calendar import CalendarPicker
-from wizard_tk_bridge.wizard_typed import calendar_seed, combined_text
 
 ENTRY_WIDTH = 34
 NORMAL_FG = 'black'

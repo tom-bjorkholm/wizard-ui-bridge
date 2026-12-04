@@ -33,11 +33,11 @@ from wizard_ui_bridge import AnswerCells, AnswerFields, AskFields, \
     MatrixRequest, LiveFormValidator, PathAskOptions, WizardAbort, \
     WizardBack, WizardCancelLevel, WizardNavigation
 from wizard_ui_bridge.bridge_helpers import multi_count_message, \
-    offered_choices, path_answer, text_answer
+    offered_choices
+from wizard_ui_bridge.parse import int_answer, path_answer, text_answer
 from wizard_tk_bridge.close_binding import bind_close
 from wizard_tk_bridge.gui_style import bind_submit, focus_first_input, \
     style_input
-from wizard_tk_bridge.wizard_cell import int_answer
 from wizard_tk_bridge.wizard_form import FormEditor
 from wizard_tk_bridge.wizard_matrix import MatrixEditor
 from wizard_tk_bridge.wizard_path import PathRow

@@ -26,23 +26,8 @@ from textual.containers import Grid, Horizontal
 from textual.screen import ModalScreen
 from textual.widget import Widget
 from textual.widgets import Button, Footer, Static
-from wizard_ui_bridge.form_defs import value_out_of_range
-
-_WEEKDAYS = ('Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su')
-_NAV = ('prev_year', 'prev_month', 'next_month', 'next_year')
-
-
-def _shift(year: int, month: int, action: str) -> tuple[int, int]:
-    """Return the year and month reached by one navigation action.
-
-    A step that would leave the supported date range stays on the month
-    shown, so the view never wraps around to the other end of a year.
-    """
-    steps = {'prev_year': -12, 'next_year': 12, 'prev_month': -1}
-    reached, index = divmod(year * 12 + month - 1 + steps.get(action, 1), 12)
-    if date.min.year <= reached <= date.max.year:
-        return (reached, index + 1)
-    return (year, month)
+from wizard_ui_bridge.calendar_helpers import NAV_ACTIONS, WEEKDAYS, \
+    day_out_of_range, month_weeks, shift_month
 
 
 class _CalendarScreen(ModalScreen[Optional[date]]):
@@ -107,10 +92,9 @@ class _CalendarScreen(ModalScreen[Optional[date]]):
 
     def _grid_widgets(self) -> Iterator[Widget]:
         """Yield the weekday headers and then one widget per day cell."""
-        for name in _WEEKDAYS:
+        for name in WEEKDAYS:
             yield Static(name)
-        weeks = calendar.Calendar().monthdayscalendar(self._year, self._month)
-        for week in weeks:
+        for week in month_weeks(self._year, self._month):
             for day in week:
                 yield self._day_widget(day)
 
@@ -124,7 +108,7 @@ class _CalendarScreen(ModalScreen[Optional[date]]):
     def _day_disabled(self, day: int) -> bool:
         """Return whether a day of the shown month is out of bounds."""
         in_month = date(self._year, self._month, day)
-        return value_out_of_range(in_month, self._minimum, self._maximum)
+        return day_out_of_range(in_month, self._minimum, self._maximum)
 
     @on(Button.Pressed)
     async def _pressed(self, event: Button.Pressed) -> None:
@@ -137,9 +121,9 @@ class _CalendarScreen(ModalScreen[Optional[date]]):
         button_id = event.button.id
         if button_id == 'cancel':
             self.action_cancel()
-        elif button_id in _NAV:
-            self._year, self._month = _shift(self._year, self._month,
-                                             button_id)
+        elif button_id in NAV_ACTIONS:
+            self._year, self._month = shift_month(self._year, self._month,
+                                                  button_id)
             await self._show_month()
         elif button_id is not None and button_id.startswith('day_'):
             self.dismiss(date(self._year, self._month, int(button_id[4:])))

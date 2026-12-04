@@ -146,6 +146,34 @@
   * [load\_textual\_bridge](#wizard_ui_bridge.factory.load_textual_bridge)
   * [UiBridgeType](#wizard_ui_bridge.factory.UiBridgeType)
   * [make\_text\_ui\_bridge](#wizard_ui_bridge.factory.make_text_ui_bridge)
+* [wizard\_ui\_bridge.calendar\_helpers](#wizard_ui_bridge.calendar_helpers)
+  * [WEEKDAYS](#wizard_ui_bridge.calendar_helpers.WEEKDAYS)
+  * [NAV\_ACTIONS](#wizard_ui_bridge.calendar_helpers.NAV_ACTIONS)
+  * [month\_weeks](#wizard_ui_bridge.calendar_helpers.month_weeks)
+  * [shift\_month](#wizard_ui_bridge.calendar_helpers.shift_month)
+  * [day\_out\_of\_range](#wizard_ui_bridge.calendar_helpers.day_out_of_range)
+  * [date\_of](#wizard_ui_bridge.calendar_helpers.date_of)
+  * [calendar\_seed](#wizard_ui_bridge.calendar_helpers.calendar_seed)
+  * [combined\_text](#wizard_ui_bridge.calendar_helpers.combined_text)
+* [wizard\_ui\_bridge.parse](#wizard_ui_bridge.parse)
+  * [TYPED\_CELLS](#wizard_ui_bridge.parse.TYPED_CELLS)
+  * [parse\_float](#wizard_ui_bridge.parse.parse_float)
+  * [parse\_date](#wizard_ui_bridge.parse.parse_date)
+  * [parse\_time](#wizard_ui_bridge.parse.parse_time)
+  * [parse\_datetime](#wizard_ui_bridge.parse.parse_datetime)
+  * [is\_typed](#wizard_ui_bridge.parse.is_typed)
+  * [field\_hint](#wizard_ui_bridge.parse.field_hint)
+  * [format\_value](#wizard_ui_bridge.parse.format_value)
+  * [format\_optional](#wizard_ui_bridge.parse.format_optional)
+  * [default\_text](#wizard_ui_bridge.parse.default_text)
+  * [ordered\_range\_error](#wizard_ui_bridge.parse.ordered_range_error)
+  * [resolve\_typed](#wizard_ui_bridge.parse.resolve_typed)
+  * [typed\_value](#wizard_ui_bridge.parse.typed_value)
+  * [typed\_error](#wizard_ui_bridge.parse.typed_error)
+  * [tidy\_text](#wizard_ui_bridge.parse.tidy_text)
+  * [int\_answer](#wizard_ui_bridge.parse.int_answer)
+  * [int\_value](#wizard_ui_bridge.parse.int_value)
+  * [int\_error](#wizard_ui_bridge.parse.int_error)
 * [wizard\_ui\_bridge.bridge\_helpers](#wizard_ui_bridge.bridge_helpers)
   * [ERASE\_TOKEN](#wizard_ui_bridge.bridge_helpers.ERASE_TOKEN)
   * [NO\_CHOICE](#wizard_ui_bridge.bridge_helpers.NO_CHOICE)
@@ -205,6 +233,12 @@ Helpers for implementing a bridge of your own are in the modules
 wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
 wizard_ui_bridge.matrix_helpers. How a duration is written, read back
 and shown is in the module wizard_ui_bridge.duration_style.
+
+The modules wizard_ui_bridge.parse and wizard_ui_bridge.calendar_helpers
+hold the text parsing and calendar logic shared by the bridges living in
+the same repository as this package. They come with no backward
+compatibility guarantees: their API can change in breaking ways without
+notice.
 
 <a id="wizard_ui_bridge.form_defs"></a>
 
@@ -3475,6 +3509,369 @@ Return a Textual bridge for a terminal, else a console bridge.
 
   A Textual bridge when Textual is installed and both streams are
   a terminal, otherwise a console bridge.
+
+<a id="wizard_ui_bridge.calendar_helpers"></a>
+
+# wizard\_ui\_bridge.calendar\_helpers
+
+Month calendar helpers shared by the bridges in this repository.
+
+No backward compatibility guarantees: this module is intended primarily
+for the bridges living in the same repository as wizard-ui-bridge, that
+is the Textual bridge of this package and the Tk bridge of the
+wizard-tk-bridge package. Its API can change in breaking ways in any
+release, without notice and without deprecation. A package that imports
+it should pin the exact version of wizard-ui-bridge.
+
+A date field or cell, and the date part of a date-time field or cell,
+can be picked from a month calendar. These helpers hold the calendar
+logic that does not depend on the user interface toolkit: the weekday
+headers and weeks of a month, stepping between months, which days lie
+outside the bounds, the month the calendar opens on, and the input text
+for a picked day. The text is read with wizard_ui_bridge.parse, so the
+calendar agrees with the input on the accepted text.
+
+<a id="wizard_ui_bridge.calendar_helpers.WEEKDAYS"></a>
+
+#### WEEKDAYS
+
+The weekday headers, from Monday, as month_weeks() lays out a week.
+
+<a id="wizard_ui_bridge.calendar_helpers.NAV_ACTIONS"></a>
+
+#### NAV\_ACTIONS
+
+The navigation actions shift_month() takes, in the order shown.
+
+<a id="wizard_ui_bridge.calendar_helpers.month_weeks"></a>
+
+#### month\_weeks
+
+```python
+def month_weeks(year: int, month: int) -> list[list[int]]
+```
+
+Return the weeks of a month as day numbers, 0 for padding days.
+
+<a id="wizard_ui_bridge.calendar_helpers.shift_month"></a>
+
+#### shift\_month
+
+```python
+def shift_month(year: int, month: int, action: str) -> tuple[int, int]
+```
+
+Return the year and month reached by one navigation action.
+
+The action is one of NAV_ACTIONS. A step that would leave the
+supported date range stays on the month shown, so the view never
+wraps around to the other end of a year.
+
+<a id="wizard_ui_bridge.calendar_helpers.day_out_of_range"></a>
+
+#### day\_out\_of\_range
+
+```python
+def day_out_of_range(day: date, minimum: Optional[date],
+                     maximum: Optional[date]) -> bool
+```
+
+Return whether a day lies outside the inclusive date bounds.
+
+<a id="wizard_ui_bridge.calendar_helpers.date_of"></a>
+
+#### date\_of
+
+```python
+def date_of(value: Optional[object]) -> Optional[date]
+```
+
+Return the date part of a date or datetime, or None.
+
+<a id="wizard_ui_bridge.calendar_helpers.calendar_seed"></a>
+
+#### calendar\_seed
+
+```python
+def calendar_seed(field: AskCell,
+                  text: str) -> tuple[date, Optional[date], Optional[date]]
+```
+
+Return the calendar seed date and its inclusive day bounds.
+
+The field is a date or date-time field or cell, and text its input.
+A date-time field's bounds are its date parts, so the calendar offers
+the acceptable days and the input validates the exact date-time. The
+seed is the typed date, else the default, else today moved within
+the bounds, so an empty input opens on a month with days to pick.
+
+<a id="wizard_ui_bridge.calendar_helpers.combined_text"></a>
+
+#### combined\_text
+
+```python
+def combined_text(field: AskCell, picked: date, current: str) -> str
+```
+
+Return the input text for a picked date, keeping any typed time.
+
+The field is a date or date-time field or cell, and current the text
+of its input before the pick.
+
+<a id="wizard_ui_bridge.parse"></a>
+
+# wizard\_ui\_bridge.parse
+
+Text parsing and formatting shared by the bridges in this repository.
+
+No backward compatibility guarantees: this module is intended primarily
+for the bridges living in the same repository as wizard-ui-bridge, that
+is the console and Textual bridges of this package and the Tk bridge of
+the wizard-tk-bridge package. Its API can change in breaking ways in any
+release, without notice and without deprecation. A package that imports
+it should pin the exact version of wizard-ui-bridge. A bridge of your
+own should prefer the stable helpers of wizard_ui_bridge.bridge_helpers,
+wizard_ui_bridge.form_helpers, wizard_ui_bridge.matrix_helpers and
+wizard_ui_bridge.duration_style.
+
+The float, date, time, date-time and duration form fields and matrix
+cells, the typed cells, all need to turn the text of a user into a typed
+value and a typed value back into text. This module holds that shared
+conversion, together with the human-readable hints and error messages,
+and the same for the text of an integer cell, so every bridge agrees on
+the accepted text. Every Ask*Field derives from its Ask*Cell, so each
+function taking a cell takes a field too.
+
+A duration is read and written as the DurationStyle of its field or
+cell says, see wizard_ui_bridge.duration_style, so every function that
+turns a typed value into text takes the field or cell too. Dates, times
+and date-times use the ISO 8601 forms accepted by the standard library
+fromisoformat() parsers.
+
+The text helpers of wizard_ui_bridge.bridge_helpers and
+wizard_ui_bridge.duration_style that the bridges use together with
+these are re-exported here, so a bridge finds all its parsing in one
+module.
+
+<a id="wizard_ui_bridge.parse.TYPED_CELLS"></a>
+
+#### TYPED\_CELLS
+
+The typed cell classes, each the base of one typed form field class.
+
+<a id="wizard_ui_bridge.parse.parse_float"></a>
+
+#### parse\_float
+
+```python
+def parse_float(text: str) -> Optional[float]
+```
+
+Return a finite float from text, or None when not a number.
+
+<a id="wizard_ui_bridge.parse.parse_date"></a>
+
+#### parse\_date
+
+```python
+def parse_date(text: str) -> Optional[date]
+```
+
+Return an ISO date from text, or None when not a valid date.
+
+<a id="wizard_ui_bridge.parse.parse_time"></a>
+
+#### parse\_time
+
+```python
+def parse_time(text: str) -> Optional[time]
+```
+
+Return an ISO time from text, or None when not a valid time.
+
+A time of 24:00 is the same time of day as 00:00.
+
+<a id="wizard_ui_bridge.parse.parse_datetime"></a>
+
+#### parse\_datetime
+
+```python
+def parse_datetime(text: str) -> Optional[datetime]
+```
+
+Return an ISO date-time from text, or None when not valid.
+
+A time of 24:00 is 00:00 of the next day.
+
+<a id="wizard_ui_bridge.parse.is_typed"></a>
+
+#### is\_typed
+
+```python
+def is_typed(field: AskCell) -> bool
+```
+
+Return whether field is one of the typed fields or cells.
+
+<a id="wizard_ui_bridge.parse.field_hint"></a>
+
+#### field\_hint
+
+```python
+def field_hint(field: AskCell) -> str
+```
+
+Return the accepted-format hint shown for a typed field or cell.
+
+<a id="wizard_ui_bridge.parse.format_value"></a>
+
+#### format\_value
+
+```python
+def format_value(field: AskCell, value: object) -> str
+```
+
+Return the text a typed value of a field or cell round-trips from.
+
+A duration is written in the preferred way of the field's style. Any
+other value, also of a cell that is not typed, is written with str().
+
+<a id="wizard_ui_bridge.parse.format_optional"></a>
+
+#### format\_optional
+
+```python
+def format_optional(field: AskCell,
+                    value: Optional[_OrderedValue]) -> Optional[str]
+```
+
+Return value as the text a user types for it, or None for None.
+
+<a id="wizard_ui_bridge.parse.default_text"></a>
+
+#### default\_text
+
+```python
+def default_text(field: AskCell) -> str
+```
+
+Return the starting text of a typed field or cell.
+
+That is its start value, else its default, formatted, else ''.
+
+<a id="wizard_ui_bridge.parse.ordered_range_error"></a>
+
+#### ordered\_range\_error
+
+```python
+def ordered_range_error(field: AskCell, minimum: Optional[object],
+                        maximum: Optional[object]) -> str
+```
+
+Return the message shown when a typed value is out of range.
+
+<a id="wizard_ui_bridge.parse.resolve_typed"></a>
+
+#### resolve\_typed
+
+```python
+def resolve_typed(
+        field: AskCell, text: Optional[str]
+) -> tuple[Optional[PrefillValueType], Optional[str]]
+```
+
+Return the typed value for a typed field's or cell's text, and error.
+
+A None text is an empty nullable answer, which is valid and has no
+value. Otherwise the text is parsed and range-checked for the field's
+type; the error is the reason to re-ask when the value is not usable.
+
+<a id="wizard_ui_bridge.parse.typed_value"></a>
+
+#### typed\_value
+
+```python
+def typed_value(field: AskCell, text: str) -> Optional[PrefillValueType]
+```
+
+Return the typed value of a typed field or cell for widget text.
+
+An empty text yields the field default, matching how the console form
+treats an empty answer; a text of only whitespace is empty too. Other
+text is parsed; unparsable or out-of-range text yields None, and the
+caller reports the error through typed_error().
+
+<a id="wizard_ui_bridge.parse.typed_error"></a>
+
+#### typed\_error
+
+```python
+def typed_error(field: AskCell, text: str) -> Optional[str]
+```
+
+Return the parse or range error of a typed field's or cell's text.
+
+Empty text, or text of only whitespace, is accepted when the field is
+nullable or has a default, and otherwise reports that a value is
+required.
+
+<a id="wizard_ui_bridge.parse.tidy_text"></a>
+
+#### tidy\_text
+
+```python
+def tidy_text(field: AskCell, text: str) -> str
+```
+
+Return the text a field or cell shows once the user leaves it.
+
+A duration holding a valid value in a format its style rewrites gets
+the preferred text for the same value; any other text is kept.
+
+<a id="wizard_ui_bridge.parse.int_answer"></a>
+
+#### int\_answer
+
+```python
+def int_answer(
+        text: str, nullable: bool, min_value: Optional[int],
+        max_value: Optional[int],
+        default: Optional[int]) -> tuple[bool, Optional[int], Optional[str]]
+```
+
+Return whether an integer answer is final, its value, and a reason.
+
+An empty answer, or one of only whitespace, takes the default, is
+None when nullable, or is re-asked otherwise. Any other answer must
+parse as an integer that lies within the inclusive bounds. A final
+answer has no reason; one to re-ask has no value.
+
+<a id="wizard_ui_bridge.parse.int_value"></a>
+
+#### int\_value
+
+```python
+def int_value(cell: AskIntCell, text: str) -> Optional[int]
+```
+
+Return the value of an integer field or cell for widget text.
+
+It reads as typed_value() does: empty text, or text of only
+whitespace, yields the default, and text that is no integer within
+the bounds yields None, reported by int_error().
+
+<a id="wizard_ui_bridge.parse.int_error"></a>
+
+#### int\_error
+
+```python
+def int_error(cell: AskIntCell, text: str) -> Optional[str]
+```
+
+Return the error of an integer field's or cell's text, or None.
+
+It checks as typed_error() does: empty text, or text of only
+whitespace, is accepted when the cell is nullable or has a default.
 
 <a id="wizard_ui_bridge.bridge_helpers"></a>
 

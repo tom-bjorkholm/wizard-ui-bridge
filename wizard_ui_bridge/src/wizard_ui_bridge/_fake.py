@@ -16,7 +16,7 @@ while its validator objects, so when an enabled faked field comes back
 with text that cannot be converted, the form is asked again, every field
 starting with the answer just given and the parse error as the reason.
 The parsing, formatting and range messages are shared with the console
-and Textual forms and matrix forms through the wizard_ui_bridge._parse
+and Textual forms and matrix forms through the wizard_ui_bridge.parse
 module, so the faked fields accept exactly the same text.
 
 The bridge's ask_form() gets the validator as live_validator, or, with a
@@ -27,15 +27,23 @@ live_validator existed.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
+from datetime import date, datetime, time, timedelta
 from typing import Callable, Optional, Protocol, TypedDict
 from wizard_ui_bridge.form_defs import AskField, AskFields, \
     AnswerField, AnswerFields, AnswerTextField, LiveFormValidator, \
-    PartialFormValidator, PartFormValidationResult, PrefillValues
+    PartialFormValidator, PartFormValidationResult, PrefillValues, \
+    AskTextField, AskFloatField, AskDateField, AskTimeField, \
+    AskDateTimeField, AskDurationField, AnswerFloatField, AnswerDateField, \
+    AnswerTimeField, AnswerDateTimeField, AnswerDurationField
 from wizard_ui_bridge.form_helpers import prefilled_field, valid_prefills
 from wizard_ui_bridge._help import accepts_keyword, warn_deprecated
 from wizard_ui_bridge.matrix_cell_defs import PrefillValueType
-from wizard_ui_bridge._parse import NEW_FIELD_TYPES, error_from_text, \
-    fake_field, format_new_value, new_answer, value_from_text
+from wizard_ui_bridge.parse import field_hint, format_optional, \
+    format_value, typed_error, typed_value
+
+TYPED_FIELDS = (AskFloatField, AskDateField, AskTimeField, AskDateTimeField,
+                AskDurationField)
+"""The typed form field classes a bridge may not support."""
 
 
 class _FakeableBridge(Protocol):
@@ -110,7 +118,7 @@ def _plan(bridge: _FakeableBridge, field: AskField) -> tuple[AskField, bool]:
     """Return the field to show and whether it is a faked text field."""
     if bridge.supports_form_field(field):
         return (field, False)
-    if isinstance(field, NEW_FIELD_TYPES):
+    if isinstance(field, TYPED_FIELDS):
         faked = fake_field(field)
         if bridge.supports_form_field(faked):
             return (faked, True)
@@ -122,14 +130,14 @@ def _real_answer(field: AskField, is_fake: bool,
     """Return the answer of a field, converting a faked text answer.
 
     Empty text gives the field default, and text that cannot be
-    converted gives no value, see _parse.value_from_text().
+    converted gives no value, see parse.typed_value().
     """
     if not is_fake:
         return answer
     assert isinstance(answer, AnswerTextField)
     text = answer.value
-    return new_answer(field, None if text is None
-                      else value_from_text(field, text))
+    return typed_answer(field, None if text is None
+                        else typed_value(field, text))
 
 
 def _real_answers(fields: list[AskField], is_fake: list[bool],
@@ -186,7 +194,7 @@ def _convert_prefills(fields: list[AskField], is_fake: list[bool],
     converted: list[tuple[int, PrefillValueType]] = []
     for index, value in prefills:
         if is_fake[index]:
-            converted.append((index, format_new_value(fields[index], value)))
+            converted.append((index, format_value(fields[index], value)))
         else:
             converted.append((index, value))
     return tuple(converted)
@@ -201,7 +209,43 @@ def _fake_guidance(fields: list[AskField], is_fake: list[bool],
         answer = answers[index]
         assert isinstance(answer, AnswerTextField)
         error = None if answer.value is None \
-            else error_from_text(field, answer.value)
+            else typed_error(field, answer.value)
         if error is not None:
             return error
     return None
+
+
+def typed_answer(field: AskField, value: Optional[object]) -> AnswerField:
+    """Wrap a typed value in the answer matching a typed field."""
+    if isinstance(field, AskFloatField):
+        assert value is None or isinstance(value, float)
+        return AnswerFloatField(field, value)
+    if isinstance(field, AskDateField):
+        assert value is None or isinstance(value, date)
+        return AnswerDateField(field, value)
+    if isinstance(field, AskTimeField):
+        assert value is None or isinstance(value, time)
+        return AnswerTimeField(field, value)
+    if isinstance(field, AskDateTimeField):
+        assert value is None or isinstance(value, datetime)
+        return AnswerDateTimeField(field, value)
+    assert isinstance(field, AskDurationField)
+    assert value is None or isinstance(value, timedelta)
+    return AnswerDurationField(field, value)
+
+
+def fake_field(field: AskField) -> AskTextField:
+    """Return the text field used to fake an unsupported typed field.
+
+    It keeps the question, nullable, width hint, default and start value,
+    the last two as text, and adds the accepted format to the help.
+    """
+    assert isinstance(field, TYPED_FIELDS)
+    note = f'Enter {field_hint(field)}.'
+    help_text = (note if field.help_text is None
+                 else f'{field.help_text}\n{note}')
+    return AskTextField(short_question=field.short_question,
+                        help_text=help_text, width=field.width,
+                        nullable=field.nullable,
+                        default=format_optional(field, field.default),
+                        start_value=format_optional(field, field.start_value))

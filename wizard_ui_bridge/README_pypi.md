@@ -163,6 +163,14 @@ hold the helpers the bundled bridges use to interpret raw answers and to
 build form and matrix answers, so that a bridge of your own behaves the
 same way.
 
+The modules `wizard_ui_bridge.parse` and
+`wizard_ui_bridge.calendar_helpers` hold the text parsing and month
+calendar logic shared by the bridges in the
+[wizard-ui-bridge repo](https://github.com/tom-bjorkholm/wizard-ui-bridge),
+including the Tk bridge of `wizard-tk-bridge`. They are intended
+primarily for those bridges and come with no backward compatibility
+guarantees: their API can change in breaking ways without notice.
+
 ### Source code repo history
 
 The two git repos
@@ -213,10 +221,10 @@ MIT
 
 ## Test summary
 
-- Test result: 2280 passed, 10 deselected in 64s (0:01:04)
+- Test result: 2244 passed, 10 deselected in 65s (0:01:05)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.
 - No python layout warnings.
 - Built version(s): 1.6.1
-- Build and test using Python 3.15.2
+- Build and test using Python 3.14.10

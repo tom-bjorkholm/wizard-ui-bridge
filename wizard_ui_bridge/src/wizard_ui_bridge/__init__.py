@@ -17,6 +17,12 @@ Helpers for implementing a bridge of your own are in the modules
 wizard_ui_bridge.bridge_helpers, wizard_ui_bridge.form_helpers and
 wizard_ui_bridge.matrix_helpers. How a duration is written, read back
 and shown is in the module wizard_ui_bridge.duration_style.
+
+The modules wizard_ui_bridge.parse and wizard_ui_bridge.calendar_helpers
+hold the text parsing and calendar logic shared by the bridges living in
+the same repository as this package. They come with no backward
+compatibility guarantees: their API can change in breaking ways without
+notice.
 """
 
 # Copyright (c) 2026 Tom Björkholm

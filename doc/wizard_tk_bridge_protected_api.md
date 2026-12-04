@@ -40,7 +40,6 @@
   * [skip\_on\_old\_tk](#wizard_tk_bridge.old_tk_pytest.skip_on_old_tk)
   * [\_old\_tk](#wizard_tk_bridge.old_tk_pytest._old_tk)
 * [wizard\_tk\_bridge.wizard\_cell](#wizard_tk_bridge.wizard_cell)
-  * [int\_answer](#wizard_tk_bridge.wizard_cell.int_answer)
   * [\_inside](#wizard_tk_bridge.wizard_cell._inside)
   * [HelpTooltip](#wizard_tk_bridge.wizard_cell.HelpTooltip)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_cell.HelpTooltip.__init__)
@@ -69,13 +68,11 @@
   * [\_basic\_input](#wizard_tk_bridge.wizard_cell._basic_input)
   * [build\_input](#wizard_tk_bridge.wizard_cell.build_input)
   * [\_entry\_widget](#wizard_tk_bridge.wizard_cell._entry_widget)
-  * [\_int\_value](#wizard_tk_bridge.wizard_cell._int_value)
   * [\_path\_value](#wizard_tk_bridge.wizard_cell._path_value)
   * [\_choice\_value](#wizard_tk_bridge.wizard_cell._choice_value)
   * [\_multi\_selected](#wizard_tk_bridge.wizard_cell._multi_selected)
   * [\_multi\_values](#wizard_tk_bridge.wizard_cell._multi_values)
   * [\_basic\_value](#wizard_tk_bridge.wizard_cell._basic_value)
-  * [\_int\_error](#wizard_tk_bridge.wizard_cell._int_error)
   * [\_basic\_error](#wizard_tk_bridge.wizard_cell._basic_error)
   * [\_set\_entry\_text](#wizard_tk_bridge.wizard_cell._set_entry_text)
   * [\_set\_combo](#wizard_tk_bridge.wizard_cell._set_combo)
@@ -92,28 +89,6 @@
   * [\_first\_input](#wizard_tk_bridge.gui_style._first_input)
   * [\_is\_input](#wizard_tk_bridge.gui_style._is_input)
   * [bind\_submit](#wizard_tk_bridge.gui_style.bind_submit)
-* [wizard\_tk\_bridge.wizard\_typed](#wizard_tk_bridge.wizard_typed)
-  * [parse\_float](#wizard_tk_bridge.wizard_typed.parse_float)
-  * [parse\_date](#wizard_tk_bridge.wizard_typed.parse_date)
-  * [\_day\_end](#wizard_tk_bridge.wizard_typed._day_end)
-  * [parse\_time](#wizard_tk_bridge.wizard_typed.parse_time)
-  * [parse\_datetime](#wizard_tk_bridge.wizard_typed.parse_datetime)
-  * [format\_value](#wizard_tk_bridge.wizard_typed.format_value)
-  * [ordered\_range\_error](#wizard_tk_bridge.wizard_typed.ordered_range_error)
-  * [is\_typed](#wizard_tk_bridge.wizard_typed.is_typed)
-  * [field\_hint](#wizard_tk_bridge.wizard_typed.field_hint)
-  * [\_default\_of](#wizard_tk_bridge.wizard_typed._default_of)
-  * [\_resolve](#wizard_tk_bridge.wizard_typed._resolve)
-  * [\_duration\_checked](#wizard_tk_bridge.wizard_typed._duration_checked)
-  * [\_checked](#wizard_tk_bridge.wizard_typed._checked)
-  * [default\_text](#wizard_tk_bridge.wizard_typed.default_text)
-  * [typed\_value](#wizard_tk_bridge.wizard_typed.typed_value)
-  * [typed\_error](#wizard_tk_bridge.wizard_typed.typed_error)
-  * [tidy\_text](#wizard_tk_bridge.wizard_typed.tidy_text)
-  * [date\_of](#wizard_tk_bridge.wizard_typed.date_of)
-  * [calendar\_seed](#wizard_tk_bridge.wizard_typed.calendar_seed)
-  * [\_clamped](#wizard_tk_bridge.wizard_typed._clamped)
-  * [combined\_text](#wizard_tk_bridge.wizard_typed.combined_text)
 * [wizard\_tk\_bridge.wizard\_pick\_row](#wizard_tk_bridge.wizard_pick_row)
   * [TypedInput](#wizard_tk_bridge.wizard_pick_row.TypedInput)
     * [entry](#wizard_tk_bridge.wizard_pick_row.TypedInput.entry)
@@ -138,9 +113,6 @@
     * [\_open\_calendar](#wizard_tk_bridge.wizard_pick_row.PickRow._open_calendar)
     * [\_picked](#wizard_tk_bridge.wizard_pick_row.PickRow._picked)
 * [wizard\_tk\_bridge.wizard\_calendar](#wizard_tk_bridge.wizard_calendar)
-  * [month\_weeks](#wizard_tk_bridge.wizard_calendar.month_weeks)
-  * [shift\_month](#wizard_tk_bridge.wizard_calendar.shift_month)
-  * [day\_out\_of\_range](#wizard_tk_bridge.wizard_calendar.day_out_of_range)
   * [\_held\_grab](#wizard_tk_bridge.wizard_calendar._held_grab)
   * [\_restore\_grab](#wizard_tk_bridge.wizard_calendar._restore_grab)
   * [CalendarPicker](#wizard_tk_bridge.wizard_calendar.CalendarPicker)
@@ -860,29 +832,10 @@ shows a help text on hover, :func:`scrolled_editor` builds the scrolling
 area and status line shared by the form and matrix editors, and
 :func:`scroll_into_view` scrolls that area to show one of its widgets.
 
-Turning the raw text of an integer input into its answer is the same job
-in a cell and in a standalone question, so :func:`int_answer` lives here
-and is shared with the wizard window. Its text counterpart is
-:func:`wizard_ui_bridge.bridge_helpers.text_answer`, which every bridge
+The text of an input is turned into its answer, and checked, by
+:mod:`wizard_ui_bridge.parse`, which every bridge in this repository
 shares, so a graphical answer is accepted or rejected exactly as a
 console one is.
-
-<a id="wizard_tk_bridge.wizard_cell.int_answer"></a>
-
-#### int\_answer
-
-```python
-def int_answer(
-        text: str, nullable: bool, min_value: Optional[int],
-        max_value: Optional[int],
-        default: Optional[int]) -> tuple[bool, Optional[int], Optional[str]]
-```
-
-Return whether an integer answer is final, its value, and a reason.
-
-An empty answer, or one of only whitespace, takes the default, is
-None when nullable, or is re-asked otherwise. Any other answer must
-parse as an integer that lies within the inclusive bounds.
 
 <a id="wizard_tk_bridge.wizard_cell._inside"></a>
 
@@ -1222,16 +1175,6 @@ def _entry_widget(cell_input: CellInput) -> tk.Entry
 
 Return the text entry of a text or integer input.
 
-<a id="wizard_tk_bridge.wizard_cell._int_value"></a>
-
-#### \_int\_value
-
-```python
-def _int_value(cell_input: CellInput, cell: AskIntCell) -> Optional[int]
-```
-
-Return the integer value of an input, or its default when empty.
-
 <a id="wizard_tk_bridge.wizard_cell._path_value"></a>
 
 #### \_path\_value
@@ -1282,16 +1225,6 @@ def _basic_value(cell_input: CellInput) -> Optional[PrefillValueType]
 ```
 
 Return the answer value of an input of an original cell kind.
-
-<a id="wizard_tk_bridge.wizard_cell._int_error"></a>
-
-#### \_int\_error
-
-```python
-def _int_error(cell_input: CellInput, cell: AskIntCell) -> Optional[str]
-```
-
-Return the integer input's own validation error, or None.
 
 <a id="wizard_tk_bridge.wizard_cell._basic_error"></a>
 
@@ -1497,275 +1430,6 @@ does what the default OK button does. Only inputs are bound, which
 both leaves the Browse, Pick and navigation buttons their own keys
 and reaches the entry inside a two-widget input row. An editor that
 adds inputs later binds each of them itself when it builds it.
-
-<a id="wizard_tk_bridge.wizard_typed"></a>
-
-# wizard\_tk\_bridge.wizard\_typed
-
-Text parsing and formatting for the typed form fields and cells.
-
-The float, date, time, date-time and duration form fields and matrix
-cells each turn user text into a typed value and a typed value back into
-text. This module holds that conversion for the Tkinter bridge, together
-with the format hints and the parse and range error messages, so the
-graphical form and matrix form accept the same text a user would type on
-the console. Every Ask*Field derives from its Ask*Cell, so each function
-taking a cell takes a field too.
-
-A duration is read and written as the DurationStyle of its field or
-cell says, through the public module wizard_ui_bridge.duration_style, so
-every function that turns a typed value into text takes the field or
-cell too. Dates, times and date-times use the ISO 8601 forms accepted by
-the standard library fromisoformat() parsers.
-
-<a id="wizard_tk_bridge.wizard_typed.parse_float"></a>
-
-#### parse\_float
-
-```python
-def parse_float(text: str) -> Optional[float]
-```
-
-Return a finite float from text, or None when not a number.
-
-<a id="wizard_tk_bridge.wizard_typed.parse_date"></a>
-
-#### parse\_date
-
-```python
-def parse_date(text: str) -> Optional[date]
-```
-
-Return an ISO date from text, or None when not a valid date.
-
-<a id="wizard_tk_bridge.wizard_typed._day_end"></a>
-
-#### \_day\_end
-
-```python
-def _day_end(text: str) -> tuple[str, bool]
-```
-
-Return text with a time of 24:00 as 00:00, and whether it was.
-
-People write 24:00 for the end of a day, which is 00:00 of the next
-day. Only some Python versions read it, so it is read here.
-
-<a id="wizard_tk_bridge.wizard_typed.parse_time"></a>
-
-#### parse\_time
-
-```python
-def parse_time(text: str) -> Optional[time]
-```
-
-Return an ISO time from text, or None when not a valid time.
-
-A time of 24:00 is the same time of day as 00:00.
-
-<a id="wizard_tk_bridge.wizard_typed.parse_datetime"></a>
-
-#### parse\_datetime
-
-```python
-def parse_datetime(text: str) -> Optional[datetime]
-```
-
-Return an ISO date-time from text, or None when not valid.
-
-A time of 24:00 is 00:00 of the next day.
-
-<a id="wizard_tk_bridge.wizard_typed.format_value"></a>
-
-#### format\_value
-
-```python
-def format_value(field: AskCell, value: object) -> str
-```
-
-Return the text a typed value of a field or cell round-trips from.
-
-A duration is written in the preferred way of the field's style.
-
-<a id="wizard_tk_bridge.wizard_typed.ordered_range_error"></a>
-
-#### ordered\_range\_error
-
-```python
-def ordered_range_error(field: AskCell, minimum: Optional[object],
-                        maximum: Optional[object]) -> str
-```
-
-Return the message shown when a typed value is out of range.
-
-<a id="wizard_tk_bridge.wizard_typed.is_typed"></a>
-
-#### is\_typed
-
-```python
-def is_typed(field: AskCell) -> bool
-```
-
-Return whether field is one of the five typed fields or cells.
-
-<a id="wizard_tk_bridge.wizard_typed.field_hint"></a>
-
-#### field\_hint
-
-```python
-def field_hint(field: AskCell) -> str
-```
-
-Return the accepted-format hint shown for a typed field or cell.
-
-<a id="wizard_tk_bridge.wizard_typed._default_of"></a>
-
-#### \_default\_of
-
-```python
-def _default_of(field: AskCell) -> Optional[PrefillValueType]
-```
-
-Return the default of a typed field or cell.
-
-<a id="wizard_tk_bridge.wizard_typed._resolve"></a>
-
-#### \_resolve
-
-```python
-def _resolve(field: AskCell,
-             text: str) -> tuple[Optional[PrefillValueType], Optional[str]]
-```
-
-Return a typed field's parsed value and any parse or range error.
-
-<a id="wizard_tk_bridge.wizard_typed._duration_checked"></a>
-
-#### \_duration\_checked
-
-```python
-def _duration_checked(
-        field: AskDurationCell,
-        text: str) -> tuple[Optional[PrefillValueType], Optional[str]]
-```
-
-Return a duration field's value for text and no error, or the error.
-
-The parser's own message tells why text breaks the field's style.
-
-<a id="wizard_tk_bridge.wizard_typed._checked"></a>
-
-#### \_checked
-
-```python
-def _checked(
-    value: Optional[_Ordered], field: AskCell, minimum: Optional[_Ordered],
-    maximum: Optional[_Ordered]
-) -> tuple[Optional[PrefillValueType], Optional[str]]
-```
-
-Return value and no error, or None and the reason it is unusable.
-
-A time with a time zone cannot be compared with one without, so the
-user is asked for a value like the bounds, which all agree on it.
-
-<a id="wizard_tk_bridge.wizard_typed.default_text"></a>
-
-#### default\_text
-
-```python
-def default_text(field: AskCell) -> str
-```
-
-Return the starting entry text: the start value, else the default.
-
-<a id="wizard_tk_bridge.wizard_typed.typed_value"></a>
-
-#### typed\_value
-
-```python
-def typed_value(field: AskCell, text: str) -> Optional[PrefillValueType]
-```
-
-Return the typed value of a typed field for its widget text.
-
-An empty text, or one of only whitespace, yields the field default.
-Other text is parsed; unparsable or out-of-range text yields None,
-and the caller reports the error separately through typed_error().
-
-<a id="wizard_tk_bridge.wizard_typed.typed_error"></a>
-
-#### typed\_error
-
-```python
-def typed_error(field: AskCell, text: str) -> Optional[str]
-```
-
-Return the parse or range error of a typed field's widget text.
-
-Empty text, or text of only whitespace, is accepted when the field is
-nullable or has a default, and otherwise reports that a value is
-required.
-
-<a id="wizard_tk_bridge.wizard_typed.tidy_text"></a>
-
-#### tidy\_text
-
-```python
-def tidy_text(field: AskCell, text: str) -> str
-```
-
-Return the text a field or cell shows once the user leaves it.
-
-A duration holding a valid value in a format its style rewrites gets
-the preferred text for the same value; any other text is kept.
-
-<a id="wizard_tk_bridge.wizard_typed.date_of"></a>
-
-#### date\_of
-
-```python
-def date_of(value: Optional[object]) -> Optional[date]
-```
-
-Return the date part of a date or datetime, or None.
-
-<a id="wizard_tk_bridge.wizard_typed.calendar_seed"></a>
-
-#### calendar\_seed
-
-```python
-def calendar_seed(field: AskCell,
-                  text: str) -> tuple[date, Optional[date], Optional[date]]
-```
-
-Return the calendar seed date and its inclusive day bounds.
-
-A date-time field's bounds are its date parts, so the calendar offers
-the acceptable days and the field itself validates the exact value.
-The seed is the typed date, else the default, else today moved within
-the bounds, so an empty entry opens on a month with days to pick.
-
-<a id="wizard_tk_bridge.wizard_typed._clamped"></a>
-
-#### \_clamped
-
-```python
-def _clamped(day: date, minimum: Optional[date],
-             maximum: Optional[date]) -> date
-```
-
-Return day, moved to the nearer bound when it lies outside them.
-
-<a id="wizard_tk_bridge.wizard_typed.combined_text"></a>
-
-#### combined\_text
-
-```python
-def combined_text(field: AskCell, picked: date, current: str) -> str
-```
-
-Return the input text for a picked date, keeping any typed time.
 
 <a id="wizard_tk_bridge.wizard_pick_row"></a>
 
@@ -2042,43 +1706,6 @@ takes the grab (and the keyboard focus) while it is open, and hands it
 back to the host window when it closes -- but only when that host held a
 grab in the first place, so opening a calendar over a non-modal, embedded
 wizard never makes it modal.
-
-<a id="wizard_tk_bridge.wizard_calendar.month_weeks"></a>
-
-#### month\_weeks
-
-```python
-def month_weeks(year: int, month: int) -> list[list[int]]
-```
-
-Return the weeks of a month as day numbers, 0 for padding days.
-
-<a id="wizard_tk_bridge.wizard_calendar.shift_month"></a>
-
-#### shift\_month
-
-```python
-def shift_month(year: int, month: int, action: str) -> tuple[int, int]
-```
-
-Return the year and month reached by one navigation action.
-
-This mirrors wizard_ui_bridge._calendar, the private module behind
-the Textual bridge's own calendar screen; that module is not public
-API a sibling package may import, so this one keeps its own copy.
-A step that would leave the supported date range stays on the month
-shown, so the view never wraps around to the other end of a year.
-
-<a id="wizard_tk_bridge.wizard_calendar.day_out_of_range"></a>
-
-#### day\_out\_of\_range
-
-```python
-def day_out_of_range(day: date, minimum: Optional[date],
-                     maximum: Optional[date]) -> bool
-```
-
-Return whether a day lies outside the inclusive date bounds.
 
 <a id="wizard_tk_bridge.wizard_calendar._held_grab"></a>
 

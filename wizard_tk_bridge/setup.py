@@ -11,5 +11,5 @@ setup(
   package_dir={'wizard_tk_bridge': 'src/wizard_tk_bridge'},
   package_data={'wizard_tk_bridge': ['py.typed']},
   install_requires=[
-    'wizard-ui-bridge >= 1.6.1',
+    'wizard-ui-bridge == 1.6.1',
   ])

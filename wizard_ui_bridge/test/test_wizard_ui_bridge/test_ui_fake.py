@@ -2,7 +2,8 @@
 """Tests for ask_form_w_fake faking unsupported typed fields as text.
 
 A bridge that overrides ask_form() but reports the typed fields as
-unsupported gets them faked as text fields. These tests check the field
+unsupported gets them faked as text fields. These tests check the faked
+text field and the typed answer it converts back to, the field
 substitution, the answer conversion back to the typed answers, the
 wrapping of the caller's validator, the fallback for a bridge whose
 ask_form() predates live_validator, and the RuntimeError when nothing can
@@ -13,7 +14,7 @@ be shown.
 # MIT License
 
 import warnings
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from typing import Optional, Sequence
 
 import pytest
@@ -22,8 +23,12 @@ from wizard_ui_bridge import AskField, AskFields, AskFloatField, \
     AskDateField, AskTextField, AskChoiceField, AnswerField, AnswerFields, \
     AnswerFloatField, AnswerDateField, AnswerTextField, \
     PartFormValidationResult, LiveFormValidator, PartialFormValidator, \
-    PrefillValues, PrefillValueType, WizardUiBridge
+    PrefillValues, PrefillValueType, WizardUiBridge, AskTimeField, \
+    AskDateTimeField, AskDurationField, AnswerTimeField, \
+    AnswerDateTimeField, AnswerDurationField
 from wizard_ui_bridge.form_helpers import initial_answer, live_validator_of
+from wizard_ui_bridge.parse import FLOAT_HINT
+from wizard_ui_bridge._fake import fake_field, typed_answer
 
 
 def _shown_answer(field: AskField, text: Optional[str]) -> AnswerField:
@@ -363,3 +368,44 @@ def test_fake_deprecated() -> None:
     assert bridge.validator is not None
     bridge.validator([AnswerTextField(_text_field(bridge, 0), '3.5')], None)
     assert calls == [0]
+
+
+def test_fake_field() -> None:
+    """fake_field turns a typed field into a text field with a hint."""
+    field = AskDurationField('For', 'How long', default=timedelta(hours=1))
+    faked = fake_field(field)
+    assert faked.short_question == 'For'
+    assert faked.help_text is not None and 'How long' in faked.help_text
+    assert faked.default == '1 h'
+
+
+def test_fake_field_nullable() -> None:
+    """fake_field carries the nullable flag and shows the hint only."""
+    faked = fake_field(AskFloatField('R', None, nullable=True))
+    assert faked.nullable is True
+    assert faked.help_text == f'Enter {FLOAT_HINT}.'
+
+
+def test_fake_field_width() -> None:
+    """A faked field keeps the width hint of the typed field."""
+    assert fake_field(AskFloatField('R', None, width=9)).width == 9
+
+
+@pytest.mark.parametrize('field, value, answer_class', [
+    (AskFloatField('R', None), 3.5, AnswerFloatField),
+    (AskDateField('D', None), date(2024, 1, 2), AnswerDateField),
+    (AskTimeField('T', None), time(9, 30), AnswerTimeField),
+    (AskDateTimeField('W', None), datetime(2024, 1, 2, 9, 0),
+     AnswerDateTimeField),
+    (AskDurationField('L', None), timedelta(minutes=5),
+     AnswerDurationField)])
+def test_typed_answer_types(field: AskField, value: object,
+                            answer_class: type) -> None:
+    """typed_answer wraps a value in the answer matching each field type."""
+    assert typed_answer(field, value) == answer_class(field, value)
+
+
+def test_typed_answer_none() -> None:
+    """typed_answer accepts None for an empty nullable typed field."""
+    field = AskDateField('D', None, nullable=True)
+    assert typed_answer(field, None) == AnswerDateField(field, None)

@@ -204,7 +204,11 @@ of a `WizardUiBridgeTk` built by a test does not block the test run.
 
 `wizard-tk-bridge` and `wizard-ui-bridge` are built from the same
 repository and released together, so a version of this package requires
-the matching version of `wizard-ui-bridge`, or newer.
+exactly the matching version of `wizard-ui-bridge`. The Tk bridge shares
+the text parsing and month calendar logic of the console and Textual
+bridges through `wizard_ui_bridge.parse` and
+`wizard_ui_bridge.calendar_helpers`, which come with no backward
+compatibility guarantees, so a newer `wizard-ui-bridge` may not fit.
 
 ## Documentation
 
@@ -222,10 +226,10 @@ MIT
 
 ## Test summary
 
-- Test result: 2280 passed, 10 deselected in 64s (0:01:04)
+- Test result: 2244 passed, 10 deselected in 65s (0:01:05)
 - No flake8 warnings.
 - No mypy errors found.
 - No pylint warnings.
 - No python layout warnings.
 - Built version(s): 1.6.1
-- Build and test using Python 3.15.2
+- Build and test using Python 3.14.10

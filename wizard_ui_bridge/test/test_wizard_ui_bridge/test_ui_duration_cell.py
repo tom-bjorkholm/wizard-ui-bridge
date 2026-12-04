@@ -22,8 +22,8 @@ from wizard_ui_bridge import AskCell, AskDurationCell, AskDurationField, \
     AskField, \
     AskFloatCell, DurationFormat, DurationStyle, WizardUiBridgeConsole
 from wizard_ui_bridge import _fake
-from wizard_ui_bridge._parse import error_from_text, fake_field, \
-    field_hint, resolve_new, tidy_text, value_from_text
+from wizard_ui_bridge.parse import field_hint, resolve_typed, tidy_text, \
+    typed_error, typed_value
 
 _F = DurationFormat
 # Hours of work: a clock, or hours with 'h', never days; 'h' is rewritten.
@@ -74,9 +74,9 @@ def test_resolve_style(text: str, value: Optional[timedelta],
     """
     cell = AskDurationCell(None, duration_style=_WORK,
                            max_value=timedelta(days=2))
-    assert resolve_new(cell, text) == (value, error)
-    assert value_from_text(cell, text) == value
-    assert error_from_text(cell, text) == error
+    assert resolve_typed(cell, text) == (value, error)
+    assert typed_value(cell, text) == value
+    assert typed_error(cell, text) == error
 
 
 @pytest.mark.parametrize('cell, text, expected', [
@@ -103,7 +103,7 @@ def test_fake_field_style() -> None:
     field = AskDurationField('L', 'How long.', duration_style=_WORK,
                              default=timedelta(days=1),
                              start_value=timedelta(hours=2))
-    faked = fake_field(field)
+    faked = _fake.fake_field(field)
     assert faked.help_text == \
         "How long.\nEnter a duration as '<h> h' or 'HH:MM:SS'."
     assert (faked.default, faked.start_value) == ('24:00:00', '02:00:00')

@@ -1,11 +1,12 @@
 #! /usr/local/bin/python3
-"""Header, id, message and calendar helpers for the Textual screens.
+"""Header, id and message helpers for the Textual screens.
 
 The Textual screens show a header of messages above each question, and
 they map widget ids back to form field indexes and matrix cell positions.
 These pure helpers are kept apart from the screen classes so the main
 bridge module stays small; they hold no screen state. The input of a
-field or cell is built by wizard_ui_bridge._textual_cell.
+field or cell is built by wizard_ui_bridge._textual_cell, and its
+calendar is set up by wizard_ui_bridge.calendar_helpers.
 
 A form screen shows every field at once but reports validation in one
 shared status line, so the message helper here names the field a message
@@ -17,14 +18,10 @@ wizard_ui_bridge.matrix_helpers.message_name() instead.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from datetime import date, datetime, time
 from typing import Iterator, Optional, Sequence
 from rich.text import Text
 from textual.widgets import Static
-from wizard_ui_bridge._parse import parse_date, parse_datetime
 from wizard_ui_bridge.form_defs import AskField
-from wizard_ui_bridge.matrix_cell_defs import AskCell, AskDateCell, \
-    AskDateTimeCell
 from wizard_ui_bridge.matrix_defs import CellPosition
 
 # The kinds of id that _id_numbers() reads: a field or cell input, and
@@ -94,53 +91,3 @@ def _cell_position(widget_id: Optional[str]) -> Optional[CellPosition]:
 def _field_message(field: AskField, message: str) -> str:
     """Return message named for the form field it complains about."""
     return f"Field '{field.short_question}': {message}"
-
-
-def _date_of(value: Optional[date]) -> Optional[date]:
-    """Return the date part of a date or datetime, or None."""
-    if isinstance(value, datetime):
-        return value.date()
-    return value
-
-
-def _calendar_setup(field: AskCell, text: str
-                    ) -> tuple[date, Optional[date], Optional[date]]:
-    """Return the calendar seed date and its inclusive day bounds.
-
-    A date-time field's or cell's bounds are its date parts, so the
-    calendar offers the acceptable days and the input validates the exact
-    date-time. The seed is the typed date, else the default, else today
-    moved within the bounds, so an empty input opens on a month with days
-    to pick.
-    """
-    if isinstance(field, AskDateCell):
-        parsed = parse_date(text)
-        minimum, maximum = field.min_value, field.max_value
-    else:
-        assert isinstance(field, AskDateTimeCell)
-        parsed = _date_of(parse_datetime(text))
-        minimum = _date_of(field.min_value)
-        maximum = _date_of(field.max_value)
-    seed = parsed or _date_of(field.default) \
-        or _clamped(date.today(), minimum, maximum)
-    return (seed, minimum, maximum)
-
-
-def _clamped(day: date, minimum: Optional[date],
-             maximum: Optional[date]) -> date:
-    """Return day, moved to the nearer bound when it lies outside them."""
-    if minimum is not None and day < minimum:
-        return minimum
-    if maximum is not None and day > maximum:
-        return maximum
-    return day
-
-
-def _combined_text(field: AskCell, picked: date, current: str) -> str:
-    """Return the input text for a picked date, keeping any typed time."""
-    if isinstance(field, AskDateCell):
-        return picked.isoformat()
-    assert isinstance(field, AskDateTimeCell)
-    existing = parse_datetime(current)
-    clock = existing.time() if existing is not None else time()
-    return datetime.combine(picked, clock).isoformat(sep=' ')

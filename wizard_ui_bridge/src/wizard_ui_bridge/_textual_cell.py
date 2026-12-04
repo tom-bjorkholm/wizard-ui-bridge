@@ -38,19 +38,19 @@ from textual.containers import Horizontal
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, Input, Select, SelectionList
 from textual.widgets.selection_list import Selection
-from wizard_ui_bridge.bridge_helpers import INT_ERROR, int_text, \
-    multi_count_message, out_of_range, path_answer, range_error, text_answer
+from wizard_ui_bridge.bridge_helpers import multi_count_message, \
+    path_answer, text_answer
 from wizard_ui_bridge.form_helpers import answer_of, unanswered_value
 from wizard_ui_bridge.matrix_helpers import compact_width
 from wizard_ui_bridge.matrix_cell_defs import AnswerCell, AskCell, \
     AskTextCell, AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
     AskMultiChoiceCell, AskDateCell, AskDateTimeCell, PrefillValueType
+from wizard_ui_bridge.calendar_helpers import calendar_seed, combined_text
+from wizard_ui_bridge.parse import default_text, format_value, int_error, \
+    int_value, is_typed, tidy_text, typed_error, typed_value
 from wizard_ui_bridge._calendar import _CalendarScreen
-from wizard_ui_bridge._parse import NEW_CELL_TYPES, error_from_text, \
-    format_new_value, tidy_text, value_from_text
 from wizard_ui_bridge._path import _PickerScreen
-from wizard_ui_bridge._textual_widgets import _calendar_setup, \
-    _combined_text, _preselected, plain_tooltip
+from wizard_ui_bridge._textual_widgets import _preselected, plain_tooltip
 
 CAL_TOKEN = '?'
 _CHOICE_REQUIRED = 'Please choose a value.'
@@ -148,7 +148,7 @@ class CellInput:
         """
         widget = self.main
         if isinstance(widget, Input):
-            widget.value = format_new_value(self.cell, value)
+            widget.value = format_value(self.cell, value)
         elif isinstance(widget, Checkbox):
             assert isinstance(value, bool)
             widget.value = value
@@ -165,7 +165,7 @@ class CellInput:
 
         A duration holding a valid value is rewritten into the preferred
         way of its style when its style asks for it, see
-        wizard_ui_bridge._parse.tidy_text(). Setting the value raises
+        wizard_ui_bridge.parse.tidy_text(). Setting the value raises
         Input.Changed, so the answer refreshes as after typing.
         """
         if isinstance(self.main, Input):
@@ -201,7 +201,7 @@ class CellInput:
             self.main.app.push_screen(_PickerScreen(cell.path_options, text),
                                       self._path_picked)
             return
-        seed, minimum, maximum = _calendar_setup(cell, text)
+        seed, minimum, maximum = calendar_seed(cell, text)
         self.main.app.push_screen(_CalendarScreen(seed, minimum, maximum),
                                   self._date_picked)
 
@@ -232,7 +232,7 @@ class CellInput:
             if self.main.value == CAL_TOKEN:
                 self.main.value = ''
             return
-        self.main.value = _combined_text(self.cell, result, self.main.value)
+        self.main.value = combined_text(self.cell, result, self.main.value)
 
 
 def build_input(cell: AskCell, prefix: str, key: str,
@@ -271,9 +271,8 @@ def _start_text(cell: AskCell) -> Optional[str]:
 
     That is the formatted start value, else the default, else ''.
     """
-    if isinstance(cell, NEW_CELL_TYPES):
-        start = cell.start_or_default
-        return '' if start is None else format_new_value(cell, start)
+    if is_typed(cell):
+        return default_text(cell)
     if isinstance(cell, AskTextCell):
         return cell.start_or_default or ''
     if isinstance(cell, AskIntCell):
@@ -340,12 +339,12 @@ def _apply_width(widget: Widget, width: Optional[int]) -> None:
 
 def _text_value(cell: AskCell, text: str) -> Optional[PrefillValueType]:
     """Return the answer value of a cell shown as a text input."""
-    if isinstance(cell, NEW_CELL_TYPES):
-        return value_from_text(cell, text)
+    if is_typed(cell):
+        return typed_value(cell, text)
     if isinstance(cell, AskTextCell):
         return text_answer(text, cell.nullable, cell.default)
     if isinstance(cell, AskIntCell):
-        return cell.default if text.strip() == '' else int_text(text)
+        return int_value(cell, text)
     assert isinstance(cell, AskPathCell)
     return path_answer(text, cell.path_options)[1]
 
@@ -363,29 +362,13 @@ def _picked_value(cell: AskCell, main: Widget) -> Optional[PrefillValueType]:
 
 def _text_error(cell: AskCell, text: str) -> Optional[str]:
     """Return the own error of a cell shown as a text input, or None."""
-    if isinstance(cell, NEW_CELL_TYPES):
-        return error_from_text(cell, text)
+    if is_typed(cell):
+        return typed_error(cell, text)
     if isinstance(cell, AskIntCell):
-        return _int_error(cell, text)
+        return int_error(cell, text)
     if isinstance(cell, AskPathCell):
         done, _, reason = path_answer(text, cell.path_options)
         return None if done else reason
-    return None
-
-
-def _int_error(cell: AskIntCell, text: str) -> Optional[str]:
-    """Return the integer input's validation error, or None.
-
-    Text of only whitespace is empty.
-    """
-    if text.strip() == '':
-        return None if cell.nullable or cell.default is not None \
-            else INT_ERROR
-    value = int_text(text)
-    if value is None:
-        return INT_ERROR
-    if out_of_range(value, cell.min_value, cell.max_value):
-        return range_error(cell.min_value, cell.max_value)
     return None
 
 

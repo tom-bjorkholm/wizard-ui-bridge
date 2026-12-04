@@ -15,10 +15,8 @@ shows a help text on hover, :func:`scrolled_editor` builds the scrolling
 area and status line shared by the form and matrix editors, and
 :func:`scroll_into_view` scrolls that area to show one of its widgets.
 
-Turning the raw text of an integer input into its answer is the same job
-in a cell and in a standalone question, so :func:`int_answer` lives here
-and is shared with the wizard window. Its text counterpart is
-:func:`wizard_ui_bridge.bridge_helpers.text_answer`, which every bridge
+The text of an input is turned into its answer, and checked, by
+:mod:`wizard_ui_bridge.parse`, which every bridge in this repository
 shares, so a graphical answer is accepted or rejected exactly as a
 console one is.
 """
@@ -34,17 +32,16 @@ from typing import Callable, Optional, Sequence
 from wizard_ui_bridge import AskCell, PrefillValueType, AskTextCell, \
     AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
     AskMultiChoiceCell, AskFloatCell, AskTimeCell, AskDurationCell
-from wizard_ui_bridge.bridge_helpers import INT_ERROR as _INT_ERROR, \
-    int_text, multi_count_message, out_of_range, path_answer, range_error, \
-    text_answer
+from wizard_ui_bridge.bridge_helpers import multi_count_message
 from wizard_ui_bridge.form_helpers import unanswered_value
 from wizard_ui_bridge.matrix_helpers import compact_width
+from wizard_ui_bridge.parse import default_text, field_hint, format_value, \
+    int_error, int_value, is_typed, path_answer, text_answer, tidy_text, \
+    typed_error, typed_value
 from wizard_tk_bridge.auto_scroll import auto_hide, bind_wheel
 from wizard_tk_bridge.gui_style import choice_combo, style_input
 from wizard_tk_bridge.wizard_path import PathRow
 from wizard_tk_bridge.wizard_pick_row import HintEntry, PickRow, TypedInput
-from wizard_tk_bridge.wizard_typed import default_text, field_hint, \
-    format_value, is_typed, tidy_text, typed_error, typed_value
 
 WRAP_LENGTH = 520
 MULTI_HEIGHT = 6
@@ -55,28 +52,6 @@ _CHOICE_REQUIRED = 'Please choose a value.'
 TOOLTIP_BG = '#ffffe0'
 TOOLTIP_WRAP = 320
 TOOLTIP_GAP = 2
-
-
-# pylint: disable-next=too-many-arguments
-def int_answer(text: str, nullable: bool, min_value: Optional[int],
-               max_value: Optional[int], default: Optional[int]
-               ) -> tuple[bool, Optional[int], Optional[str]]:
-    """Return whether an integer answer is final, its value, and a reason.
-
-    An empty answer, or one of only whitespace, takes the default, is
-    None when nullable, or is re-asked otherwise. Any other answer must
-    parse as an integer that lies within the inclusive bounds.
-    """
-    if text.strip() == '':
-        if default is not None:
-            return (True, default, None)
-        return (True, None, None) if nullable else (False, None, _INT_ERROR)
-    value = int_text(text)
-    if value is None:
-        return (False, None, _INT_ERROR)
-    if out_of_range(value, min_value, max_value):
-        return (False, None, range_error(min_value, max_value))
-    return (True, value, None)
 
 
 def _inside(start: int, size: int, limit: int) -> int:
@@ -401,12 +376,6 @@ def _entry_widget(cell_input: CellInput) -> tk.Entry:
     return cell_input.widget
 
 
-def _int_value(cell_input: CellInput, cell: AskIntCell) -> Optional[int]:
-    """Return the integer value of an input, or its default when empty."""
-    text = _entry_widget(cell_input).get()
-    return cell.default if text.strip() == '' else int_text(text)
-
-
 def _path_value(cell_input: CellInput, cell: AskPathCell) -> Optional[Path]:
     """Return the accepted path of an input, or None when not accepted."""
     assert cell_input.path is not None
@@ -441,7 +410,7 @@ def _basic_value(cell_input: CellInput) -> Optional[PrefillValueType]:
         text = _entry_widget(cell_input).get()
         return text_answer(text, cell.nullable, cell.default)
     if isinstance(cell, AskIntCell):
-        return _int_value(cell_input, cell)
+        return int_value(cell, _entry_widget(cell_input).get())
     if isinstance(cell, AskPathCell):
         return _path_value(cell_input, cell)
     if isinstance(cell, AskYesNoCell):
@@ -453,19 +422,11 @@ def _basic_value(cell_input: CellInput) -> Optional[PrefillValueType]:
     return _multi_values(cell_input, cell)
 
 
-def _int_error(cell_input: CellInput, cell: AskIntCell) -> Optional[str]:
-    """Return the integer input's own validation error, or None."""
-    text = _entry_widget(cell_input).get()
-    done, _, reason = int_answer(text, cell.nullable, cell.min_value,
-                                 cell.max_value, cell.default)
-    return None if done else reason
-
-
 def _basic_error(cell_input: CellInput) -> Optional[str]:
     """Return the own error of an input of an original cell kind."""
     cell = cell_input.cell
     if isinstance(cell, AskIntCell):
-        return _int_error(cell_input, cell)
+        return int_error(cell, _entry_widget(cell_input).get())
     if isinstance(cell, AskPathCell):
         assert cell_input.path is not None
         done, _, reason = path_answer(cell_input.path.get(), cell.path_options)

@@ -1,5 +1,9 @@
 #! /usr/local/bin/python3
-"""Tests for the month calendar picker and its date helpers."""
+"""Tests for the month calendar picker.
+
+Its toolkit-free date helpers are wizard_ui_bridge.calendar_helpers,
+tested with that package.
+"""
 
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
@@ -9,50 +13,8 @@ from datetime import date
 from typing import Optional
 import pytest
 from wizard_tk_bridge import wizard_calendar
-from wizard_tk_bridge.wizard_calendar import CalendarPicker, _restore_grab, \
-    day_out_of_range, month_weeks, shift_month
+from wizard_tk_bridge.wizard_calendar import CalendarPicker, _restore_grab
 from .gui_test_helpers import gui_root
-
-
-def test_month_weeks() -> None:
-    """Test month_weeks lays a month out as weeks of day numbers."""
-    weeks = month_weeks(2026, 2)
-    days = [day for week in weeks for day in week if day != 0]
-    assert days == list(range(1, 29))
-    assert all(len(week) == 7 for week in weeks)
-
-
-@pytest.mark.parametrize('year, month, action, expected', [
-    (2026, 1, 'prev_month', (2025, 12)), (2026, 12, 'next_month', (2027, 1)),
-    (2026, 6, 'prev_year', (2025, 6)), (2026, 6, 'next_year', (2027, 6)),
-    (2026, 6, 'prev_month', (2026, 5))])
-def test_shift_month(year: int, month: int, action: str,
-                     expected: tuple[int, int]) -> None:
-    """Test shift_month moves the shown month across year boundaries."""
-    assert shift_month(year, month, action) == expected
-
-
-@pytest.mark.parametrize('year, month, action, expected', [
-    (date.min.year, 6, 'prev_year', (date.min.year, 6)),
-    (date.max.year, 6, 'next_year', (date.max.year, 6)),
-    (date.min.year, 1, 'prev_month', (date.min.year, 1)),
-    (date.max.year, 12, 'next_month', (date.max.year, 12)),
-    (date.min.year + 1, 1, 'prev_year', (date.min.year, 1)),
-    (date.max.year - 1, 12, 'next_year', (date.max.year, 12))])
-def test_shift_month_edges(year: int, month: int, action: str,
-                           expected: tuple[int, int]) -> None:
-    """Test a step past the supported date range keeps the shown month."""
-    assert shift_month(year, month, action) == expected
-
-
-@pytest.mark.parametrize('day, lo, hi, expected', [
-    (date(2026, 7, 1), None, None, False),
-    (date(2025, 1, 1), date(2026, 1, 1), None, True),
-    (date(2027, 1, 1), None, date(2026, 12, 31), True)])
-def test_day_out_of_range(day: date, lo: Optional[date], hi: Optional[date],
-                          expected: bool) -> None:
-    """Test day_out_of_range respects the inclusive date bounds."""
-    assert day_out_of_range(day, lo, hi) is expected
 
 
 def _picker(parent: tk.Misc, seed: date, lo: Optional[date] = None,

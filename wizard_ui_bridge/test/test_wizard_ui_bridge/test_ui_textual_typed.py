@@ -15,16 +15,13 @@ typed fields.
 import asyncio
 from datetime import date, datetime, time, timedelta
 from typing import Optional, Sequence
-
-import pytest
 from textual.widgets import Button, Input, Static
 
 from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
     AskTimeField, AskDateTimeField, AskDurationField, AnswerField, \
     PartFormValidationResult, PrefillValues, WizardUiBridgeTextual
 from wizard_ui_bridge.textual_bridge import _FormApp
-from wizard_ui_bridge._calendar import _CalendarScreen, _shift
-from wizard_ui_bridge._textual_widgets import _calendar_setup
+from wizard_ui_bridge._calendar import _CalendarScreen
 from .ui_textual_support import drive, _submitted, focused_day, \
     disabled_after
 from .form_field_support import all_ask_fields, unknown_field, \
@@ -303,37 +300,6 @@ def test_datetime_token_pick() -> None:
     assert _submitted(app)[0].value == datetime(2024, 3, 20, 0, 0)
 
 
-@pytest.mark.parametrize('year, month, action, expected', [
-    (2024, 3, 'prev_month', (2024, 2)),
-    (2024, 1, 'prev_month', (2023, 12)),
-    (2024, 12, 'next_month', (2025, 1)),
-    (2024, 6, 'next_year', (2025, 6)),
-    (2024, 6, 'prev_year', (2023, 6))])
-def test_shift(year: int, month: int, action: str,
-               expected: tuple[int, int]) -> None:
-    """_shift moves the month and year and wraps at the year boundary."""
-    assert _shift(year, month, action) == expected
-
-
-@pytest.mark.parametrize('year, month, action, expected', [
-    (date.min.year, 6, 'prev_year', (date.min.year, 6)),
-    (date.max.year, 6, 'next_year', (date.max.year, 6)),
-    (date.min.year, 1, 'prev_month', (date.min.year, 1)),
-    (date.max.year, 12, 'next_month', (date.max.year, 12)),
-    (date.min.year, 2, 'prev_month', (date.min.year, 1)),
-    (date.max.year, 11, 'next_month', (date.max.year, 12)),
-    (date.min.year + 1, 1, 'prev_year', (date.min.year, 1)),
-    (date.max.year - 1, 12, 'next_year', (date.max.year, 12))])
-def test_shift_clamps(year: int, month: int, action: str,
-                      expected: tuple[int, int]) -> None:
-    """_shift stays on the month shown when a step leaves the date range.
-
-    A step that ends on the first or the last month of the range is
-    still taken.
-    """
-    assert _shift(year, month, action) == expected
-
-
 def test_prefill_duration() -> None:
     """A duration prefill fills and submits the target duration widget."""
     fields: list[AskField] = [AskFloatField('R', None),
@@ -356,21 +322,3 @@ def test_supports_fields() -> None:
     assert all(bridge.supports_form_field(f) for f in all_ask_fields())
     assert not bridge.supports_form_field(unknown_field())
     assert bridge.supports_form_field(nullable_choice_field())
-
-
-@pytest.mark.parametrize('field, text, seed', [
-    (AskDateField('D', None, min_value=date(2100, 1, 1)), '',
-     date(2100, 1, 1)),
-    (AskDateField('D', None, max_value=date(1990, 5, 6)), '',
-     date(1990, 5, 6)),
-    (AskDateTimeField('W', None, min_value=datetime(2100, 3, 4, 12)), '',
-     date(2100, 3, 4)),
-    (AskDateField('D', None, min_value=date(2100, 1, 1)), '2026-07-24',
-     date(2026, 7, 24))])
-def test_calendar_seed(field: AskField, text: str, seed: date) -> None:
-    """An empty input opens the calendar within the bounds.
-
-    Today lies outside these bounds, so the nearest allowed day is the
-    seed instead. A typed date is the seed even outside the bounds.
-    """
-    assert _calendar_setup(field, text)[0] == seed

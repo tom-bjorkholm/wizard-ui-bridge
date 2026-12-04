@@ -1,9 +1,10 @@
 #! /usr/bin/env python3
-"""Tests for parsing and formatting the typed form field values.
+"""Tests for parsing and formatting the typed and integer field values.
 
-This covers the float, date, time and date-time text parsers, the range
-messages, the resolve/read helpers used by the forms and matrix forms,
-the faked text field, and the bounds validation the typed field
+This covers the float, date, time and date-time text parsers of
+wizard_ui_bridge.parse, the format hints, the range messages, the
+resolve/read helpers used by the forms and matrix forms of every bridge,
+the integer answer helpers, and the bounds validation the typed field
 dataclasses perform when they are built. The duration grammar itself is
 tested with the public module in test_ui_duration_style.py; here a
 duration cell is checked to read and write through its style.
@@ -13,20 +14,19 @@ duration cell is checked to read and write through its style.
 # MIT License
 
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Callable, Optional
+from typing import Optional
 
 import pytest
 
 from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
-    AskTimeField, AskDateTimeField, AskDurationField, AnswerFloatField, \
-    AnswerDateField, AnswerTimeField, AnswerDateTimeField, \
-    AnswerDurationField, AskCell, AskFloatCell, \
-    AskDateCell, AskTimeCell, AskDateTimeCell, AskDurationCell, \
-    DurationFormat, DurationStyle
-from wizard_ui_bridge._parse import parse_float, parse_date, \
-    parse_time, parse_datetime, format_new_value, ordered_range_error, \
-    resolve_new, value_from_text, error_from_text, fake_field, new_answer, \
-    ask_typed, field_hint, FLOAT_HINT, DATE_HINT
+    AskTimeField, AskDateTimeField, AskDurationField, AskCell, \
+    AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell, \
+    AskDurationCell, AskIntCell, AskTextField, DurationFormat, DurationStyle
+from wizard_ui_bridge.parse import parse_float, parse_date, \
+    parse_time, parse_datetime, format_value, ordered_range_error, \
+    resolve_typed, typed_value, typed_error, field_hint, is_typed, \
+    default_text, int_answer, int_value, int_error, INT_ERROR, FLOAT_HINT, \
+    DATE_HINT
 
 _PLUS_TWO = timezone(timedelta(hours=2))
 _CLOCK = DurationStyle(accepted=frozenset({DurationFormat.CLOCK}),
@@ -81,7 +81,7 @@ def test_parse_datetime(text: str, expected: Optional[datetime]) -> None:
     (AskDurationCell(None), timedelta.max)])
 def test_round_trip(cell: AskCell, value: object) -> None:
     """A typed value formatted as text reads back as the same value."""
-    assert resolve_new(cell, format_new_value(cell, value)) == (value, None)
+    assert resolve_typed(cell, format_value(cell, value)) == (value, None)
 
 
 @pytest.mark.parametrize('cell, value, expected', [
@@ -89,14 +89,16 @@ def test_round_trip(cell: AskCell, value: object) -> None:
     (AskDateCell(None), date(2024, 1, 2), '2024-01-02'),
     (AskTimeCell(None), time(9, 5), '09:05:00'),
     (AskDurationCell(None), timedelta(hours=1), '1 h'),
+    (AskDurationCell(None), timedelta(days=1, hours=2, minutes=30),
+     '1 d 02:30:00'),
     (AskDurationCell(None, duration_style=_CLOCK), timedelta(days=1),
      '24:00:00')])
-def test_format_new_value(cell: AskCell, value: object, expected: str) -> None:
-    """format_new_value renders each typed value as round-trip text.
+def test_format_value(cell: AskCell, value: object, expected: str) -> None:
+    """format_value renders each typed value as round-trip text.
 
     A duration is written in the preferred way of the cell's style.
     """
-    assert format_new_value(cell, value) == expected
+    assert format_value(cell, value) == expected
 
 
 @pytest.mark.parametrize('cell, low, high, expected', [
@@ -115,114 +117,81 @@ def test_ordered_range_error(cell: AskCell, low: Optional[object],
     assert expected in ordered_range_error(cell, low, high)
 
 
-def test_resolve_new_ok() -> None:
-    """resolve_new returns the value and no error for good text."""
+def test_resolve_typed_ok() -> None:
+    """resolve_typed returns the value and no error for good text."""
     field = AskFloatField('R', None, min_value=0.0, max_value=10.0)
-    assert resolve_new(field, '3.5') == (3.5, None)
+    assert resolve_typed(field, '3.5') == (3.5, None)
 
 
 def test_resolve_none_text() -> None:
-    """resolve_new treats None text as an empty nullable answer."""
-    assert resolve_new(AskFloatField('R', None), None) == (None, None)
+    """resolve_typed treats None text as an empty nullable answer."""
+    assert resolve_typed(AskFloatField('R', None), None) == (None, None)
 
 
-def test_resolve_new_bad() -> None:
-    """resolve_new reports the format hint for unparsable text."""
-    value, error = resolve_new(AskDateField('D', None), 'nope')
+def test_resolve_typed_bad() -> None:
+    """resolve_typed reports the format hint for unparsable text."""
+    value, error = resolve_typed(AskDateField('D', None), 'nope')
     assert value is None
     assert error is not None and DATE_HINT in error
 
 
-def test_resolve_new_range() -> None:
-    """resolve_new reports a range error and drops the value."""
+def test_resolve_typed_range() -> None:
+    """resolve_typed reports a range error and drops the value."""
     field = AskFloatField('R', None, min_value=0.0, max_value=5.0)
-    value, error = resolve_new(field, '9')
+    value, error = resolve_typed(field, '9')
     assert value is None
     assert error == 'Please enter a value between 0.0 and 5.0.'
 
 
 def test_value_empty_default() -> None:
-    """value_from_text returns the field default for empty text."""
+    """typed_value returns the field default for empty text."""
     field = AskFloatField('R', None, default=2.0)
-    assert value_from_text(field, '') == 2.0
+    assert typed_value(field, '') == 2.0
 
 
 def test_error_required() -> None:
-    """error_from_text reports a required value for empty text."""
+    """typed_error reports a required value for empty text."""
     field = AskDateField('D', None)
-    assert error_from_text(field, '') == f'Please enter {DATE_HINT}.'
+    assert typed_error(field, '') == f'Please enter {DATE_HINT}.'
 
 
 def test_error_nullable() -> None:
-    """error_from_text accepts empty text when the field is nullable."""
-    assert error_from_text(AskDateField('D', None, nullable=True), '') is None
+    """typed_error accepts empty text when the field is nullable."""
+    assert typed_error(AskDateField('D', None, nullable=True), '') is None
 
 
-def test_fake_field() -> None:
-    """fake_field turns a typed field into a text field with a hint."""
-    field = AskDurationField('For', 'How long', default=timedelta(hours=1))
-    faked = fake_field(field)
-    assert faked.short_question == 'For'
-    assert faked.help_text is not None and 'How long' in faked.help_text
-    assert faked.default == '1 h'
+@pytest.mark.parametrize('field, hint', [
+    (AskFloatField('n', None), 'a number'),
+    (AskDateField('d', None), 'a date as YYYY-MM-DD'),
+    (AskTimeField('t', None), 'a time as HH:MM or HH:MM:SS'),
+    (AskDateTimeField('e', None),
+     'a date and time as YYYY-MM-DD HH:MM:SS'),
+    (AskDurationField('l', None), "a duration as '<w> w <d> d HH:MM:SS', "
+     "'<d> d HH:MM:SS', '<h> h', 'HH:MM:SS' or a number of seconds"),
+    (AskDurationField('l', None, duration_style=_CLOCK),
+     "a duration as 'HH:MM:SS'")])
+def test_field_hint(field: AskField, hint: str) -> None:
+    """field_hint returns the accepted-format hint of each typed field."""
+    assert field_hint(field) == hint
 
 
-def test_fake_field_nullable() -> None:
-    """fake_field carries the nullable flag and shows the hint only."""
-    faked = fake_field(AskFloatField('R', None, nullable=True))
-    assert faked.nullable is True
-    assert faked.help_text == f'Enter {FLOAT_HINT}.'
+def test_is_typed() -> None:
+    """is_typed accepts the typed fields and cells and rejects others."""
+    assert all(is_typed(field) for field in _ordered_fields())
+    assert is_typed(AskDurationCell(None))
+    assert not is_typed(AskTextField('t', None))
+    assert not is_typed(AskIntCell(None))
 
 
-@pytest.mark.parametrize('field, value, answer_class', [
-    (AskFloatField('R', None), 3.5, AnswerFloatField),
-    (AskDateField('D', None), date(2024, 1, 2), AnswerDateField),
-    (AskTimeField('T', None), time(9, 30), AnswerTimeField),
-    (AskDateTimeField('W', None), datetime(2024, 1, 2, 9, 0),
-     AnswerDateTimeField),
-    (AskDurationField('L', None), timedelta(minutes=5),
-     AnswerDurationField)])
-def test_new_answer_types(field: AskField, value: object,
-                          answer_class: type) -> None:
-    """new_answer wraps a value in the answer matching each field type."""
-    assert new_answer(field, value) == answer_class(field, value)
-
-
-def test_new_answer_none() -> None:
-    """new_answer accepts None for an empty nullable typed field."""
-    field = AskDateField('D', None, nullable=True)
-    assert new_answer(field, None) == AnswerDateField(field, None)
-
-
-def test_field_hint() -> None:
-    """field_hint returns the format hint of each typed field."""
-    assert field_hint(AskFloatField('R', None)) == FLOAT_HINT
-
-
-def _reader(answers: list[Optional[str]]) -> Callable[..., Optional[str]]:
-    """Return an ask_text stand-in yielding the scripted answers."""
-    remaining = list(answers)
-
-    def ask_text(question: str, re_ask_reason: Optional[str] = None,
-                 nullable: bool = False, *, default: Optional[str] = None,
-                 help_text: Optional[str] = None) -> Optional[str]:
-        _ = (question, re_ask_reason, nullable, default, help_text)
-        return remaining.pop(0)
-    return ask_text
-
-
-def test_ask_typed_reask() -> None:
-    """ask_typed re-asks until the entered text parses in range."""
-    field = AskFloatField('R', None, min_value=0.0, max_value=10.0)
-    reader = _reader(['abc', '99', '3.5'])
-    assert ask_typed(reader, 'R', field) == 3.5
-
-
-def test_ask_typed_nullable() -> None:
-    """ask_typed returns None for an empty nullable answer."""
-    field = AskFloatField('R', None, nullable=True)
-    reader = _reader([None])
-    assert ask_typed(reader, 'R', field) is None
+@pytest.mark.parametrize('field, expected', [
+    (AskTimeField('t', None, default=time(9, 0)), '09:00:00'),
+    (AskFloatField('n', None), ''),
+    (AskFloatField('n', None, default=1.0, start_value=2.5), '2.5'),
+    (AskDurationField('l', None, duration_style=_CLOCK,
+                      start_value=timedelta(hours=2)), '02:00:00')])
+def test_default_text(field: AskField, expected: str) -> None:
+    """default_text is the start value, else the default, else empty."""
+    assert default_text(field) == expected
 
 
 @pytest.mark.parametrize('field_class, low, high', [
@@ -279,19 +248,19 @@ def test_field_hint_all() -> None:
     (AskDurationCell(None), '90', timedelta(seconds=90))])
 def test_typed_cells(cell: AskCell, text: str, value: object) -> None:
     """A matrix cell, not only a form field, is read from its text."""
-    assert value_from_text(cell, text) == value
-    assert error_from_text(cell, text) is None
-    assert error_from_text(cell, 'x') == f'Please enter {field_hint(cell)}.'
+    assert typed_value(cell, text) == value
+    assert typed_error(cell, text) is None
+    assert typed_error(cell, 'x') == f'Please enter {field_hint(cell)}.'
 
 
 def test_typed_cell_empty() -> None:
     """An empty cell gives its default, or None and an error if required."""
-    assert value_from_text(AskFloatCell(None, default=2.5), '') == 2.5
-    assert error_from_text(AskFloatCell(None, default=2.5), '') is None
-    assert value_from_text(AskFloatCell(None), '') is None
-    required = error_from_text(AskFloatCell(None), '')
+    assert typed_value(AskFloatCell(None, default=2.5), '') == 2.5
+    assert typed_error(AskFloatCell(None, default=2.5), '') is None
+    assert typed_value(AskFloatCell(None), '') is None
+    required = typed_error(AskFloatCell(None), '')
     assert required == f'Please enter {FLOAT_HINT}.'
-    assert error_from_text(AskFloatCell(None, nullable=True), '') is None
+    assert typed_error(AskFloatCell(None, nullable=True), '') is None
 
 
 @pytest.mark.parametrize('cell_class, value, inside, outside', [
@@ -305,8 +274,8 @@ def test_single_value_range(cell_class: type, value: object, inside: str,
                             outside: str) -> None:
     """A cell whose minimum equals its maximum accepts only that value."""
     cell = cell_class(None, min_value=value, max_value=value)
-    assert resolve_new(cell, inside) == (value, None)
-    assert resolve_new(cell, outside) == (
+    assert resolve_typed(cell, inside) == (value, None)
+    assert resolve_typed(cell, outside) == (
         None, ordered_range_error(cell, value, value))
 
 
@@ -346,40 +315,85 @@ def test_time_zone_input(cell: AskCell, text: str, error: str) -> None:
     It cannot be compared with the bounds, so the user is told to enter
     a value with, or without, a time zone like the bounds.
     """
-    assert resolve_new(cell, text) == (
+    assert resolve_typed(cell, text) == (
         None, f'Please enter {field_hint(cell)} {error} a time zone.')
 
 
 def test_time_zone_free() -> None:
     """Without bounds a time with or without a time zone is accepted."""
     aware = time(12, tzinfo=timezone(timedelta(hours=1)))
-    assert resolve_new(AskTimeCell(None), '12:00+01:00') == (aware, None)
-    assert resolve_new(AskTimeCell(None), '12:00') == (time(12), None)
-
-
-def test_ask_typed_zone() -> None:
-    """ask_typed re-asks a time unlike its bounds until one is alike."""
-    field = AskTimeField('T', None, max_value=time(17))
-    reader = _reader(['12:00Z', '12:00'])
-    assert ask_typed(reader, 'T', field) == time(12)
+    assert resolve_typed(AskTimeCell(None), '12:00+01:00') == (aware, None)
+    assert resolve_typed(AskTimeCell(None), '12:00') == (time(12), None)
 
 
 @pytest.mark.parametrize('text', ['', '   ', '\t'])
 def test_blank_text(text: str) -> None:
     """Text of only whitespace is empty: the default, else required."""
-    assert value_from_text(AskFloatCell(None, default=2.5), text) == 2.5
-    assert error_from_text(AskFloatCell(None, default=2.5), text) is None
-    assert error_from_text(AskDateCell(None), text) == \
+    assert typed_value(AskFloatCell(None, default=2.5), text) == 2.5
+    assert typed_error(AskFloatCell(None, default=2.5), text) is None
+    assert typed_error(AskFloatCell(None, nullable=True), text) is None
+    assert typed_error(AskDateCell(None), text) == \
         f'Please enter {DATE_HINT}.'
 
 
 @pytest.mark.parametrize('text', ['inf', '-inf', 'nan', 'NaN', '1e999'])
 def test_typed_not_finite(text: str) -> None:
     """A float typed as inf or nan, or too large, is not a number."""
-    assert resolve_new(AskFloatCell(None), text) == \
+    assert resolve_typed(AskFloatCell(None), text) == \
         (None, f'Please enter {FLOAT_HINT}.')
 
 
-def test_fake_field_width() -> None:
-    """A faked field keeps the width hint of the typed field."""
-    assert fake_field(AskFloatField('R', None, width=9)).width == 9
+@pytest.mark.parametrize('field, text, needle', [
+    (AskDateField('d', None, min_value=date(2026, 1, 1)), '2025-12-31',
+     'at least 2026-01-01'),
+    (AskTimeField('t', None, max_value=time(12)), '13:00', 'at most 12:00:00'),
+    (AskDateTimeField('e', None, min_value=datetime(2026, 1, 1)),
+     '2025-12-31 09:00:00', 'at least 2026-01-01'),
+    (AskDurationField('l', None, max_value=timedelta(hours=1)), '02:00:00',
+     'at most 1 h')])
+def test_typed_range_kinds(field: AskField, text: str, needle: str) -> None:
+    """Each typed kind reports an out-of-range value by its bound."""
+    message = typed_error(field, text)
+    assert message is not None and needle in message
+    assert typed_value(field, text) is None
+
+
+@pytest.mark.parametrize('text, nullable, low, high, default, expected', [
+    ('5', False, 1, 10, None, (True, 5, None)),
+    (' 7 ', False, None, None, None, (True, 7, None)),
+    ('', False, None, None, 3, (True, 3, None)),
+    ('  ', True, None, None, 3, (True, 3, None)),
+    ('', True, None, None, None, (True, None, None)),
+    ('', False, None, None, None, (False, None, INT_ERROR)),
+    ('x', False, None, None, None, (False, None, INT_ERROR)),
+    ('1.5', True, None, None, None, (False, None, INT_ERROR)),
+    ('20', False, 1, 10, None,
+     (False, None, 'Please enter an integer between 1 and 10.')),
+    ('0', False, 1, None, None,
+     (False, None, 'Please enter an integer at least 1.'))])
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
+def test_int_answer(text: str, nullable: bool, low: Optional[int],
+                    high: Optional[int], default: Optional[int],
+                    expected: tuple[bool, Optional[int], Optional[str]]
+                    ) -> None:
+    """int_answer reports a final value, or no value and a re-ask reason."""
+    assert int_answer(text, nullable, low, high, default) == expected
+
+
+@pytest.mark.parametrize('cell, text, value, error', [
+    (AskIntCell(None, min_value=1, max_value=10), '5', 5, None),
+    (AskIntCell(None, default=3), ' ', 3, None),
+    (AskIntCell(None, nullable=True), '', None, None),
+    (AskIntCell(None), '', None, INT_ERROR),
+    (AskIntCell(None), 'x', None, INT_ERROR),
+    (AskIntCell(None, max_value=4), '5', None,
+     'Please enter an integer at most 4.')])
+def test_int_cell(cell: AskIntCell, text: str, value: Optional[int],
+                  error: Optional[str]) -> None:
+    """An integer cell reads and checks its text as int_answer does.
+
+    Text that is no integer within the bounds has no value, as for a
+    typed cell, and int_error tells why.
+    """
+    assert int_value(cell, text) == value
+    assert int_error(cell, text) == error

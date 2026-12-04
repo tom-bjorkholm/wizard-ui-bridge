@@ -18,7 +18,7 @@ from wizard_ui_bridge import AskCell, PathAskOptions, PrefillValueType, \
 from wizard_ui_bridge.bridge_helpers import INT_ERROR as _INT_ERROR, \
     int_text, multi_count_error, out_of_range, range_error, text_answer
 from wizard_tk_bridge.wizard_cell import INT_WIDTH, CellInput, \
-    HelpTooltip, build_input, int_answer, scroll_into_view, scrolled_editor, \
+    HelpTooltip, build_input, scroll_into_view, scrolled_editor, \
     tooltip_text, view_start, _inside, _set_combo, _set_entry_text, \
     _set_multi
 from wizard_tk_bridge.wizard_pick_row import HintEntry
@@ -64,23 +64,6 @@ def test_text_answer(text: str, nullable: bool, default: Optional[str],
                      expected: Optional[str]) -> None:
     """Test the default and nullable rules for a text answer."""
     assert text_answer(text, nullable, default) == expected
-
-
-@pytest.mark.parametrize('text, nullable, lo, hi, default, expected', [
-    ('5', False, 1, 10, None, (True, 5, None)),
-    ('', False, None, None, 3, (True, 3, None)),
-    ('', True, None, None, None, (True, None, None)),
-    ('', False, None, None, None, (False, None, _INT_ERROR)),
-    ('x', False, None, None, None, (False, None, _INT_ERROR)),
-    ('20', False, 1, 10, None,
-     (False, None, 'Please enter an integer between 1 and 10.'))])
-# pylint: disable-next=too-many-arguments,too-many-positional-arguments
-def test_int_answer(text: str, nullable: bool, lo: Optional[int],
-                    hi: Optional[int], default: Optional[int],
-                    expected: tuple[bool, Optional[int], Optional[str]]
-                    ) -> None:
-    """Test int_answer reports its value or a re-ask reason."""
-    assert int_answer(text, nullable, lo, hi, default) == expected
 
 
 def _bubbles(anchor: tk.Widget) -> list[tk.Label]:

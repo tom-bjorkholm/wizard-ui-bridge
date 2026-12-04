@@ -6,19 +6,22 @@ question at a time. Every Ask*Field derives from its Ask*Cell, so a
 single function asks either, given the question to show, through the
 public typed ask methods of the bridge, which a derived bridge may
 override. The help text of the cell is passed as help_text, so a console
-user can ask to see it, and its start value as start_value.
+user can ask to see it, and its start value as start_value. A typed
+cell, such as a date, is asked as text by ask_typed(), which re-asks
+until the text parses within its bounds, see wizard_ui_bridge.parse.
 """
 
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Protocol
 from wizard_ui_bridge.matrix_cell_defs import AskCell, AskTextCell, \
     AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
     AskMultiChoiceCell, PrefillValueType
 from wizard_ui_bridge._help import help_kwargs
 from wizard_ui_bridge._start import start_args
-from wizard_ui_bridge._parse import NEW_CELL_TYPES, ask_typed
+from wizard_ui_bridge.parse import TYPED_CELLS, field_hint, \
+    format_optional, is_typed, resolve_typed
 if TYPE_CHECKING:
     from wizard_ui_bridge.bridge import WizardUiBridge
 
@@ -32,9 +35,49 @@ def ask_cell_value(bridge: 'WizardUiBridge', question: str,
     must not be passed. A typed cell is asked as text and re-asked until
     the text parses within its bounds.
     """
-    if isinstance(cell, NEW_CELL_TYPES):
+    if is_typed(cell):
         return ask_typed(bridge.ask_text, question, cell)
     return _ask_basic_value(bridge, question, cell)
+
+
+# pylint: disable-next=too-few-public-methods
+class _AskText(Protocol):
+    """The bridge ask_text() signature the typed re-ask loop calls."""
+
+    # pylint: disable-next=too-many-arguments
+    def __call__(self, question: str, re_ask_reason: Optional[str] = ...,
+                 nullable: bool = ..., *, default: Optional[str] = ...,
+                 start_value: Optional[str] = ...,
+                 help_text: Optional[str] = ...) -> Optional[str]:
+        """Ask for free text and return it, or None for an empty answer."""
+
+
+def ask_typed(ask_text: _AskText, question: str,
+              field: AskCell) -> Optional[PrefillValueType]:
+    """Re-ask a typed field or cell through ask_text until it is usable.
+
+    The format hint is shown after the question, so a console user learns
+    the accepted text format, and the parse error or range error is the
+    reason to re-ask. An empty answer yields the field default, or None
+    when the field is nullable. The help text of the field is passed to
+    ask_text as help_text, and its start value, formatted as text, as
+    start_value.
+    """
+    assert isinstance(field, TYPED_CELLS)
+    question = f'{question} ({field_hint(field)})'
+    start = format_optional(field, field.start_value)
+    args = start_args(ask_text, start, format_optional(field, field.default),
+                      field.nullable)
+    reason: Optional[str] = None
+    extra = help_kwargs(ask_text, field.help_text)
+    while True:
+        text = ask_text(question, reason, args.nullable, default=args.default,
+                        **args.kwargs, **extra)
+        if text is None:
+            return None
+        value, reason = resolve_typed(field, text)
+        if reason is None:
+            return value
 
 
 def _ask_basic_value(bridge: 'WizardUiBridge', question: str,
