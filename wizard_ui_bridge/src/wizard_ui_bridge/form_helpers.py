@@ -101,7 +101,8 @@ def initial_answer(field: AskCell) -> AnswerCell:
     or not-yet-answered state when the field has neither. A choice field
     with neither starts as None, which tells a live or partial validator
     the choice is not answered yet; a bridge must not leave that None in a
-    submitted form.
+    submitted form, unless the field is disabled, see disable_row_idxs of
+    PartFormValidationResult.
     A form field gets its Answer*Field and a matrix cell its Answer*Cell.
     A label cell has no answer and must not be passed.
     """
@@ -244,8 +245,9 @@ def valid_prefills(fields: Sequence[AskField], changed: Optional[int],
     raises IndexError and a value whose Python type does not match the
     field raises TypeError, since both are validator bugs. A choice value
     not among the field's choices, any prefill of a sensitive text field,
-    and a multi-choice value with no valid member, are dropped instead, so
-    a portable validator stays safe. A multi-choice value keeps only its
+    a negative duration, which no text can show, and a multi-choice value
+    with no valid member, are dropped instead, so a portable validator
+    stays safe. A multi-choice value keeps only its
     members that are valid choices.
     """
     for index, value in prefill_values:
@@ -292,12 +294,13 @@ def prefill_value(cell: AskCell, value: PrefillValueType,
 
 
 def _ordered_prefill(cell: AskCell, value: PrefillValueType,
-                     where: str) -> PrefillValueType:
-    """Return an ordered cell's prefill, or raise TypeError for it.
+                     where: str) -> Optional[PrefillValueType]:
+    """Return an ordered cell's prefill, None to drop it, or raise for it.
 
     An integer or float cell takes a number, and a date cell takes a
     date that is not a datetime, so a datetime is never mistaken for a
-    plain date. Each temporal cell takes exactly its own type.
+    plain date. Each temporal cell takes exactly its own type. Raises
+    TypeError for a wrong type; a negative duration is dropped.
     """
     if isinstance(cell, AskIntCell):
         if isinstance(value, bool) or not isinstance(value, int):
@@ -322,7 +325,7 @@ def _ordered_prefill(cell: AskCell, value: PrefillValueType,
     assert isinstance(cell, AskDurationCell)
     if not isinstance(value, timedelta):
         _bad_type(where)
-    return value
+    return value if value >= timedelta(0) else None
 
 
 def _multi_prefill(cell: AskMultiChoiceCell, value: PrefillValueType,
@@ -371,12 +374,13 @@ def prefilled_field(field: AskCell,
     choices, is ignored so the field keeps its own start. The prefill
     has already been checked against the field type by valid_prefills()
     or matrix_helpers.valid_cell_prefills(), or is an earlier answer. A
-    label cell must not be passed.
+    label cell must not be passed. An integer too large for a float
+    field is such an ignored prefill.
     """
     try:
         result = _start_a(field, prefill)
         return result if result is not None else _start_b(field, prefill)
-    except ValueError:
+    except (ValueError, OverflowError):
         return field
 
 

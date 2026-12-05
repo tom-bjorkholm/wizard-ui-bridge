@@ -39,7 +39,8 @@ from wizard_ui_bridge.parse import default_text, field_hint, format_value, \
     int_error, int_value, is_typed, path_answer, text_answer, tidy_text, \
     typed_error, typed_value
 from wizard_tk_bridge.auto_scroll import auto_hide, bind_wheel
-from wizard_tk_bridge.gui_style import choice_combo, style_input
+from wizard_tk_bridge.gui_style import bind_typing, choice_combo, \
+    style_input
 from wizard_tk_bridge.wizard_path import PathRow
 from wizard_tk_bridge.wizard_pick_row import HintEntry, PickRow, TypedInput
 
@@ -77,10 +78,11 @@ class HelpTooltip:
         """Bind hover show and hide on each widget for the help text."""
         self.text = text
         self._anchor = anchor
+        self._widgets = tuple(widgets)
         self._tip: Optional[tk.Label] = None
         for widget in widgets:
             widget.bind('<Enter>', lambda _event: self.show(), add='+')
-            widget.bind('<Leave>', lambda _event: self.hide(), add='+')
+            widget.bind('<Leave>', self._left, add='+')
             widget.bind('<Destroy>', lambda _event: self.hide(), add='+')
 
     def show(self) -> None:
@@ -95,6 +97,22 @@ class HelpTooltip:
         tip.place(x=left, y=top)
         tip.lift()
         self._tip = tip
+
+    def _left(self, event: 'tk.Event[tk.Misc]') -> None:
+        """Hide the bubble unless the pointer is still on a bound widget.
+
+        A frame holding an entry and a button is left when the pointer
+        moves onto one of them, while the pointer is still inside it.
+        """
+        under = event.widget.winfo_containing(event.x_root, event.y_root)
+        if under is None or not self._covers(under):
+            self.hide()
+
+    def _covers(self, widget: tk.Misc) -> bool:
+        """Return whether widget is a bound widget or inside one."""
+        name = str(widget)
+        return any(name == str(bound) or name.startswith(f'{bound}.')
+                   for bound in self._widgets)
 
     def hide(self) -> None:
         """Destroy the help bubble when one is shown."""
@@ -165,9 +183,13 @@ class CellInput:
         """Write a prefill value into the input, even when it is disabled.
 
         The value has been checked against the cell type, see
-        wizard_ui_bridge.form_helpers.prefill_value().
+        wizard_ui_bridge.form_helpers.prefill_value(). A text input
+        already showing the value, in any way of writing it such as
+        '2.50' for 2.5, keeps its text.
         """
         cell = self.cell
+        if self._shows(value):
+            return
         if self.typed is not None:
             self.typed.set_text(format_value(self.cell, value))
         elif isinstance(cell, (AskTextCell, AskIntCell)):
@@ -185,6 +207,33 @@ class CellInput:
             assert isinstance(cell, AskMultiChoiceCell)
             assert isinstance(self.widget, tk.Listbox)
             _set_multi(self.widget, cell.choices, value)
+
+    def _shows(self, value: PrefillValueType) -> bool:
+        """Return whether a text input shows text that reads as value.
+
+        An empty text reads as the default, but shows no value.
+        """
+        text = self._text()
+        return text is not None and text.strip() != '' \
+            and self.value() == value
+
+    def _text(self) -> Optional[str]:
+        """Return the text of a text-like input, or None for the others."""
+        if self.typed is not None:
+            return self.typed.text()
+        if self.path is not None:
+            return self.path.get()
+        if isinstance(self.widget, tk.Entry):
+            return self.widget.get()
+        return None
+
+    def tidy(self) -> None:
+        """Rewrite a typed input's text into its preferred way, if needed.
+
+        Only a typed input has a text to tidy, see HintEntry.tidy().
+        """
+        if self.typed is not None:
+            self.typed.tidy()
 
     def main_widget(self) -> tk.Widget:
         """Return the widget the user types or clicks in.
@@ -233,7 +282,7 @@ def _text_input(parent: tk.Misc, cell: AskTextCell,
     elif start is not None:
         entry.insert(0, start)
     style_input(entry)
-    entry.bind('<KeyRelease>', lambda _event: change())
+    bind_typing(entry, change)
     return CellInput(cell, entry)
 
 
@@ -245,7 +294,7 @@ def _int_input(parent: tk.Misc, cell: AskIntCell,
     if start is not None:
         entry.insert(0, str(start))
     style_input(entry)
-    entry.bind('<KeyRelease>', lambda _event: change())
+    bind_typing(entry, change)
     return CellInput(cell, entry)
 
 

@@ -6,7 +6,7 @@
 
 import tkinter as tk
 from tkinter import ttk
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import pytest
@@ -142,6 +142,30 @@ def test_tooltip_inside() -> None:
         assert 0 <= int(bubble.place_info()['y']) <= 80
 
 
+@pytest.mark.parametrize('under, shown', [
+    ('entry', True), ('frame', True), ('other', False), (None, False)])
+def test_tooltip_left(monkeypatch: pytest.MonkeyPatch, under: Optional[str],
+                      shown: bool) -> None:
+    """Test leaving a frame for one of its own widgets keeps the bubble.
+
+    The frame of a path or date row is left when the pointer moves onto
+    its entry or button, while the pointer is still inside the row.
+    """
+    with gui_root() as root:
+        frame = tk.Frame(root)
+        widgets = {'entry': tk.Entry(frame), 'frame': frame,
+                   'other': tk.Label(root)}
+        monkeypatch.setattr(tk.Misc, 'winfo_containing',
+                            lambda *_args: widgets.get(under or ''))
+        tip = HelpTooltip('help me', frame, (frame,))
+        tip.show()
+        event: 'tk.Event[tk.Misc]' = tk.Event()
+        event.widget, event.x_root, event.y_root = frame, 5, 5
+        # pylint: disable-next=protected-access
+        tip._left(event)
+        assert bool(_bubbles(frame)) is shown
+
+
 def test_set_entry_helper() -> None:
     """Test the entry setter writes into a disabled entry and skips no-ops."""
     with gui_root() as root:
@@ -252,13 +276,65 @@ def test_cell_start_emptied(cell: AskCell,
     (AskYesNoCell(None, default=False), True),
     (AskChoiceCell(None, choices=('a', 'b')), 'a'),
     (AskMultiChoiceCell(None, choices=('a', 'b', 'c')), ['a', 'c']),
-    (AskFloatCell(None), 2.5), (AskDateCell(None), date(2027, 2, 3))])
+    (AskFloatCell(None), 2.5), (AskDateCell(None), date(2027, 2, 3)),
+    (AskTimeCell(None), time(9, 30)),
+    (AskDateTimeCell(None), datetime(2027, 2, 3, 9, 30)),
+    (AskDateTimeCell(None), datetime(2027, 2, 3, 9, 30, tzinfo=timezone.utc)),
+    (AskDurationCell(None), timedelta(days=1, minutes=1))])
 def test_cell_write_value(cell: AskCell, value: PrefillValueType) -> None:
     """Test a value written into a cell input is read back unchanged."""
     with gui_root() as root:
         built, _ = _input(root, cell)
         built.write(value)
         assert built.value() == value
+
+
+@pytest.mark.parametrize('cell, text, value, shown', [
+    (AskFloatCell(None), '2.50', 2.5, '2.50'),
+    (AskFloatCell(None), '2.50', 3.0, '3.0'),
+    (AskIntCell(None), '007', 7, '007'),
+    (AskIntCell(None, nullable=True), '', 7, '7'),
+    (AskDurationCell(None), '1:00:00', timedelta(hours=1), '1:00:00')])
+def test_cell_write_equal(cell: AskCell, text: str, value: PrefillValueType,
+                          shown: str) -> None:
+    """Test a value already shown, in any way of writing it, keeps its text.
+
+    An empty text shows no value, so a value is written into it.
+    """
+    with gui_root() as root:
+        built, _ = _input(root, cell)
+        _type_text(built, text)
+        built.write(value)
+        entry = built.main_widget()
+        assert isinstance(entry, tk.Entry)
+        assert entry.get() == shown
+
+
+def _type_text(built: CellInput, text: str) -> None:
+    """Replace the text of a text-like input, as if the user typed it."""
+    if built.typed is not None:
+        built.typed.set_text(text)
+        return
+    entry = built.main_widget()
+    assert isinstance(entry, tk.Entry)
+    set_entry(entry, text)
+
+
+def test_cell_tidy() -> None:
+    """Test tidy rewrites a typed duration but leaves other inputs alone."""
+    style = DurationStyle(rewritten=frozenset({DurationFormat.CLOCK}))
+    with gui_root() as root:
+        cell = AskDurationCell(None, duration_style=style, nullable=True)
+        duration, changes = _input(root, cell)
+        assert isinstance(duration.typed, HintEntry)
+        duration.typed.set_text('30:00:00')
+        duration.tidy()
+        assert duration.typed.text() == '1 d 6 h' and changes == [1]
+        text, text_changes = _input(root, AskTextCell(None))
+        assert isinstance(text.widget, tk.Entry)
+        set_entry(text.widget, ' x ')
+        text.tidy()
+        assert text.widget.get() == ' x ' and not text_changes
 
 
 def test_cell_int_error() -> None:

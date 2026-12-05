@@ -21,7 +21,7 @@ calendar agrees with the input on the accepted text.
 # MIT License
 
 import calendar
-from datetime import date, datetime, time
+from datetime import date, datetime, time, tzinfo
 from typing import Optional
 from wizard_ui_bridge.matrix_cell_defs import value_out_of_range, AskCell, \
     AskDateCell, AskDateTimeCell
@@ -42,12 +42,14 @@ def month_weeks(year: int, month: int) -> list[list[int]]:
 def shift_month(year: int, month: int, action: str) -> tuple[int, int]:
     """Return the year and month reached by one navigation action.
 
-    The action is one of NAV_ACTIONS. A step that would leave the
-    supported date range stays on the month shown, so the view never
-    wraps around to the other end of a year.
+    The action is one of NAV_ACTIONS; any other action raises ValueError.
+    A step that would leave the supported date range stays on the month
+    shown, so the view never wraps around to the other end of a year.
     """
-    steps = {'prev_year': -12, 'next_year': 12, 'prev_month': -1}
-    reached, index = divmod(year * 12 + month - 1 + steps.get(action, 1), 12)
+    steps = dict(zip(NAV_ACTIONS, (-12, -1, 1, 12)))
+    if action not in steps:
+        raise ValueError(f'unknown navigation action: {action!r}')
+    reached, index = divmod(year * 12 + month - 1 + steps[action], 12)
     if date.min.year <= reached <= date.max.year:
         return (reached, index + 1)
     return (year, month)
@@ -103,11 +105,25 @@ def combined_text(field: AskCell, picked: date, current: str) -> str:
     """Return the input text for a picked date, keeping any typed time.
 
     The field is a date or date-time field or cell, and current the text
-    of its input before the pick.
+    of its input before the pick. A date-time keeps the time and time
+    zone typed in current; without a readable one it gets midnight in
+    the time zone of the field's own date-times, see _field_zone().
     """
     if isinstance(field, AskDateCell):
         return picked.isoformat()
     assert isinstance(field, AskDateTimeCell)
     existing = parse_datetime(current)
-    clock = existing.time() if existing is not None else time()
+    clock = existing.timetz() if existing is not None \
+        else time(tzinfo=_field_zone(field))
     return datetime.combine(picked, clock).isoformat(sep=' ')
+
+
+def _field_zone(field: AskDateTimeCell) -> Optional[tzinfo]:
+    """Return the time zone of a date-time field's own values, if any.
+
+    The start value, default and bounds all have a time zone or all have
+    none, see check_bounds(), so the first one given tells which zone a
+    picked date-time needs to be accepted. None when none is given.
+    """
+    given = field.given_values()
+    return given[0].tzinfo if given else None

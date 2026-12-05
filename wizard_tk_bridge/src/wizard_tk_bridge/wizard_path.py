@@ -20,7 +20,7 @@ from pathlib import Path
 from tkinter import filedialog
 from typing import Callable, Optional
 from wizard_ui_bridge import PathAskOptions, WizardPathKind
-from wizard_tk_bridge.gui_style import style_input
+from wizard_tk_bridge.gui_style import bind_typing, style_input
 
 ENTRY_WIDTH = 34
 
@@ -79,7 +79,7 @@ class PathRow:
                                  command=self._browse)
         self._button.pack(side='left', padx=6)
         if on_change is not None:
-            self._entry.bind('<KeyRelease>', lambda _event: on_change())
+            bind_typing(self._entry, on_change)
 
     @property
     def entry(self) -> tk.Entry:

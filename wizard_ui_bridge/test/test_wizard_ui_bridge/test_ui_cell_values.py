@@ -12,20 +12,23 @@ sequence and not as one string, and a width hint must be an int.
 # MIT License
 
 import math
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from functools import partial
-from typing import Callable
+from typing import Callable, cast
 
 import pytest
 
-from wizard_ui_bridge import AskChoiceCell, AskChoiceField, AskDateTimeCell, \
-    AskDurationCell, AskFloatCell, AskFloatField, AskMultiChoiceCell, \
-    AskTextCell, AskTimeCell, TableCell
+from wizard_ui_bridge import AskChoiceCell, AskChoiceField, AskDateCell, \
+    AskDateField, AskDateTimeCell, AskDateTimeField, AskDurationCell, \
+    AskFloatCell, AskFloatField, AskMultiChoiceCell, AskTextCell, \
+    AskTimeCell, TableCell
 from wizard_ui_bridge.matrix_cell_defs import AskCellCommon
 
 _UTC = timezone.utc
 _AWARE = time(9, tzinfo=_UTC)
 _NAIVE = time(17)
+# A plain date typed as a datetime, to pass it where only one is allowed.
+_PLAIN_DAY = cast(datetime, date(2024, 1, 1))
 
 
 @pytest.mark.parametrize('name', ['default', 'min_value', 'max_value',
@@ -94,6 +97,48 @@ def test_choices_string(make: Callable[[], object]) -> None:
     """
     with pytest.raises(TypeError, match='not a str'):
         make()
+
+
+@pytest.mark.parametrize('make', [
+    lambda: AskChoiceCell(None, [1, 2]),  # type: ignore[list-item]
+    lambda: AskChoiceCell(None, {'a', 'b'}),  # type: ignore[arg-type]
+    lambda: AskMultiChoiceCell(None, ('a', None)),  # type: ignore[arg-type]
+    lambda: TableCell(None, (b'a',)),  # type: ignore[arg-type]
+    lambda: AskChoiceField('Q', None, iter(('a',)))])  # type: ignore[arg-type]
+def test_choices_not_strings(make: Callable[[], object]) -> None:
+    """Choices must be an ordered sequence holding only strings.
+
+    A set has no order to show the choices in, and an iterator could
+    only be read once.
+    """
+    with pytest.raises(TypeError, match='sequence of strings'):
+        make()
+
+
+@pytest.mark.parametrize('make', [
+    lambda: AskDateCell(None, min_value=datetime(2024, 1, 1, 12)),
+    lambda: AskDateCell(None, default=datetime(2024, 1, 1)),
+    lambda: AskDateField('Q', None, start_value=datetime(2024, 1, 1)),
+    lambda: AskDateTimeCell(None, min_value=_PLAIN_DAY),
+    lambda: AskDateTimeField('Q', None, max_value=_PLAIN_DAY,
+                             default=datetime(2023, 1, 1))])
+def test_date_kind_mixed(make: Callable[[], object]) -> None:
+    """A date cell takes no date-time value, and a date-time no plain date.
+
+    A datetime is a date to Python, but the two do not compare, so the
+    range check of the typed text would fail later.
+    """
+    with pytest.raises(ValueError, match='date'):
+        make()
+
+
+def test_date_kind_alike() -> None:
+    """Dates in a date cell and date-times in a date-time cell are fine."""
+    day = AskDateCell(None, min_value=date(2024, 1, 1),
+                      default=date(2024, 2, 1))
+    moment = AskDateTimeField('Q', None, max_value=datetime(2024, 1, 1))
+    assert (day.default, moment.max_value) == (date(2024, 2, 1),
+                                               datetime(2024, 1, 1))
 
 
 @pytest.mark.parametrize('make', [

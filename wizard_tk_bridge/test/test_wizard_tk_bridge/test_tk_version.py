@@ -115,6 +115,9 @@ def test_macos_27_or_later(monkeypatch: pytest.MonkeyPatch,
 @pytest.mark.usefixtures('macos_27')
 @pytest.mark.parametrize('level, too_old', [('8.6.16', True),
                                             ('9.0b3', True),
+                                            ('9.0b5', True),
+                                            ('9.0b9', True),
+                                            ('9.0a7', True),
                                             ('9.0.4', True),
                                             ('9.0.5', False),
                                             ('9.0.10', False),
@@ -125,8 +128,9 @@ def test_patch_levels(monkeypatch: pytest.MonkeyPatch, level: str,
                       too_old: bool) -> None:
     """Test which Tk patch levels are too old for macOS 27.
 
-    A beta release of 9.0 is older than 9.0.5, and a patch level with no
-    numbers is taken for too old rather than trusted.
+    Every alpha or beta release of 9.0 is older than 9.0.5, also one
+    whose own number is 5 or more, and a patch level with no numbers is
+    taken for too old rather than trusted.
     """
     with gui_root() as root:
         _fake_level(monkeypatch, root, level)

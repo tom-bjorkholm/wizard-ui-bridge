@@ -22,8 +22,8 @@ from wizard_ui_bridge import AnswerCells, AnswerField, AskCell, AskField, \
     AskFloatField, AskIntCell, AskIntField, AskTextField, \
     CellPosition, MatrixConsoleQuestion, MatrixDimensions, MatrixRequest, \
     PartFormValidationResult, PartMatrixValidationRes, \
-    PartialMatrixValidator, PathAskOptions, WizardBack, WizardUiBridge, \
-    WizardUiBridgeConsole
+    PartialMatrixValidator, PathAskOptions, TableCell, TableColumn, \
+    WizardBack, WizardUiBridge, WizardUiBridgeConsole
 
 _ERASE_HINT = '(:e=erase  :b=back'
 
@@ -143,6 +143,47 @@ def test_old_bridge() -> None:
         answers = bridge.ask_form('Q', [field])
     assert bridge.calls == [(False, 'Ada')]
     assert answers[0].value == 'Ada'
+
+
+# A test double implements only the ask method its tests exercise.
+# pylint: disable-next=abstract-method
+class _OldChoiceBridge(WizardUiBridge):
+    """A bridge whose ask_choice() was written before nullable existed."""
+
+    def __init__(self) -> None:
+        """Start with an empty log of the choices ask_choice() offered."""
+        self.offered: list[Sequence[str]] = []
+
+    # The signature deliberately lacks nullable, as in a bridge written
+    # before nullable existed, which is what the tests below exercise.
+    # pylint: disable-next=arguments-differ
+    def ask_choice(self, question: str,  # type: ignore[override]
+                   *, choices: Sequence[str], default: Optional[str] = None,
+                   re_ask_reason: Optional[str] = None,
+                   help_text: Optional[str] = None) -> str:
+        """Record the choices offered and choose the last one."""
+        self.offered.append(choices)
+        return choices[-1]
+
+    def show(self, message: str) -> None:
+        """Ignore shown messages."""
+
+
+@pytest.mark.parametrize('choices, expected, asked', [
+    (('x', 'y'), 'y', 1), ((), None, 0)])
+def test_old_choice_bridge(choices: tuple[str, ...], expected: Optional[str],
+                           asked: int) -> None:
+    """An older bridge asks a nullable choice cell as not nullable, warned.
+
+    The user must then choose; with no choices at all there is nothing
+    to choose, and the cell is empty without asking.
+    """
+    bridge = _OldChoiceBridge()
+    cells = [[TableCell(None, choices=choices, nullable=True)]]
+    with pytest.warns(DeprecationWarning, match='nullable'):
+        table = bridge.ask_table([TableColumn('V')], cells, 'Q')
+    assert table == [[expected]]
+    assert len(bridge.offered) == asked
 
 
 def test_form_back() -> None:

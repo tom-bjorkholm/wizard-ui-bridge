@@ -11,6 +11,7 @@ from typing import Callable, Iterator, Optional, Sequence, TypeVar
 import pytest
 from wizard_tk_bridge.close_binding import _close_events
 from wizard_tk_bridge.wizard_window import WizardWindow
+from wizard_tk_bridge.wizard_pick_row import HintEntry
 
 SCREEN_CLEAR_TIME = 0.5
 EVENT_LOOP_STEP = 0.01
@@ -205,6 +206,19 @@ class PromptDriver:
     def _give_up(self) -> None:
         """Abandon a prompt no action answered, ending the nested loop."""
         abort_prompt(self._window)
+
+
+def submit_then_leave(submit: Callable[[], None], typed: HintEntry) -> None:
+    """Submit with a duration to tidy, then leave it as the focus moves.
+
+    The duration text, typed under a style that rewrites a clock, is
+    tidied once, by the submit, and the later leaving changes nothing.
+    """
+    typed.set_text('30:00:00')
+    submit()
+    # pylint: disable-next=protected-access
+    typed._focus_out()
+    assert typed.text() == '1 d 6 h'
 
 
 def close_event() -> str:

@@ -83,7 +83,9 @@ def path_answer(text: Optional[str], options: PathAskOptions
     """Return whether a path answer is final, its value, and retry reason.
 
     Whitespace around the text is dropped, so text of only whitespace is
-    an empty answer, and a leading ~ stands for the home directory.
+    an empty answer, and a leading ~ stands for the home directory. An
+    empty answer gives the default, checked and expanded as if the user
+    had typed it, so every bridge gives the same path for it.
     """
     if text is None:
         return (True, None, None)
@@ -101,7 +103,7 @@ def _empty_path(options: PathAskOptions
                 ) -> tuple[bool, Optional[Path], Optional[str]]:
     """Return what an empty path answer gives: default, None or re-ask."""
     if options.default is not None:
-        return (True, options.default, None)
+        return path_answer(str(options.default), options)
     if options.nullable:
         return (True, None, None)
     return (False, None, _PATH_REQUIRED)
@@ -329,8 +331,7 @@ def _cell_prompt(columns: Sequence[TableColumn], row: list[TableCell],
                  col_index: int, current: Optional[str]) -> str:
     """Return the console prompt for one editable cell."""
     labels = [str(row[i].value) for i in range(len(columns))
-              if columns[i].read_only and i != col_index
-              and row[i].value is not None]
+              if columns[i].read_only and i != col_index and row[i].value]
     prefix = ' / '.join(labels)
     lead = f'{prefix} - ' if prefix else ''
     shown = '' if current is None else current
@@ -341,12 +342,22 @@ def _cell_prompt(columns: Sequence[TableColumn], row: list[TableCell],
 def cell_checker(table: list[list[Optional[str]]], position: tuple[int, int],
                  partial_check: Optional[PartialCheck]
                  ) -> Callable[[Optional[str]], Optional[str]]:
-    """Return a per-cell check that records a candidate and validates it."""
+    """Return a per-cell check that records a candidate and validates it.
+
+    The candidate is in the table while partial_check sees it; a rejected
+    candidate is taken out again, so the cell keeps its accepted value
+    also when the user steps back instead of answering again.
+    """
+    row, col = position
+
     def check(candidate: Optional[str]) -> Optional[str]:
-        table[position[0]][position[1]] = candidate
+        kept = table[row][col]
+        table[row][col] = candidate
         if partial_check is None:
             return None
         accepted, message = partial_check(table, position)
+        if not accepted:
+            table[row][col] = kept
         return None if accepted else message
     return check
 
@@ -419,7 +430,12 @@ def _choice_result(match: Optional[str]
 
 
 def int_text(text: str) -> Optional[int]:
-    """Return an integer from text, or None when text is not an integer."""
+    """Return an integer from text, or None when text is not an integer.
+
+    The text is read as Python's int() reads it: surrounding whitespace,
+    a sign, underscores between digits and the decimal digits of any
+    script are accepted, so ' +1_000 ' is 1000.
+    """
     try:
         return int(text)
     except ValueError:

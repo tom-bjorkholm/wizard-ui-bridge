@@ -108,6 +108,24 @@ def test_prefill_float_oob() -> None:
     assert result.start_value is None
 
 
+@pytest.mark.parametrize('value', [10 ** 400, -(10 ** 400)])
+def test_prefill_float_huge(value: int) -> None:
+    """An integer too large for a float leaves the float field alone."""
+    field = AskFloatField('R', None, default=3.0)
+    assert prefilled_field(field, value) is field
+
+
+@pytest.mark.parametrize('value, kept', [
+    (timedelta(hours=-1), False), (timedelta(microseconds=-1), False),
+    (timedelta(0), True), (timedelta(hours=1), True)])
+def test_prefill_negative(value: timedelta, kept: bool) -> None:
+    """A negative duration prefill is dropped, as no text can show it."""
+    fields: list[AskField] = [AskTextField('A', None),
+                              AskDurationField('L', None, nullable=True)]
+    expected = [(1, value)] if kept else []
+    assert list(valid_prefills(fields, None, ((1, value),))) == expected
+
+
 def test_prefilled_date_range() -> None:
     """An out-of-range date prefill leaves the field default alone."""
     field = AskDateField('D', None, min_value=date(2024, 1, 1),

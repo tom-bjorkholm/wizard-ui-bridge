@@ -17,7 +17,10 @@ the DurationFormat of the text, so ``0 d 5 h`` is written in days. Only
 the leading part may exceed its normal range (fewer than 7 days, 24
 hours, 60 minutes or 60 seconds), only the last part may have a decimal
 fraction, and a clock always has all three numbers, since ``5`` in ``05:30``
-could mean 5 hours or 5 minutes.
+could mean 5 hours or 5 minutes. Each number is digits, of any script,
+with an optional decimal point followed by more digits; unlike a float
+field it takes no sign, underscore, exponent or bare point, such as
+``.5`` or ``5.``.
 
 parse_duration() reads a text under a style, format_duration() writes a
 value in the style's preferred way, duration_hint() describes the
@@ -33,7 +36,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import Enum
 from fractions import Fraction
-from typing import Optional
+from typing import Literal, Optional
 
 
 class DurationFormat(Enum):
@@ -62,6 +65,10 @@ _MINUTE = 60 * _SECOND
 _HOUR = 60 * _MINUTE
 _DAY = 24 * _HOUR
 _WEEK = 7 * _DAY
+# The most millionths of an hour a timedelta holds, see _hours_text().
+_MAX_MILLIONTHS = (timedelta.max // timedelta(microseconds=1)) // 3600
+# What _hours_text() adds before it divides, for each way of rounding.
+_ROUNDING = {'nearest': 1800, 'up': 3599, 'down': 0}
 _MICROS = {'weeks': _WEEK, 'days': _DAY, 'hours': _HOUR, 'minutes': _MINUTE,
            'seconds': _SECOND}
 # The size of each format's leading unit, as a rank: HOURS and CLOCK both
@@ -182,6 +189,12 @@ _NOT_ACCEPTED = {
                           'here',
     DurationFormat.DAYS: 'days are not accepted here',
     DurationFormat.WEEKS: 'weeks are not accepted here'}
+# Why a format is refused whose unit may still follow a larger unit, as
+# the days in '0 w 2 d', so the suggested text may hold that unit.
+_NOT_LEADING = {
+    DurationFormat.HOURS: "a duration must not start with hours written "
+                          "with 'h' here",
+    DurationFormat.DAYS: 'a duration must not start with days here'}
 _TEMPLATES = {DurationFormat.WEEKS: "'<w> w <d> d HH:MM:SS'",
               DurationFormat.DAYS: "'<d> d HH:MM:SS'",
               DurationFormat.HOURS: "'<h> h'",
@@ -262,7 +275,7 @@ def _broken_rule(format_: DurationFormat, parts: list[_Part],
                  style: DurationStyle) -> Optional[str]:
     """Return why parts in a format break a style's rules, or None."""
     if format_ not in style.accepted:
-        return _NOT_ACCEPTED[format_]
+        return _not_accepted(format_, style)
     if any('.' in part.text for part in parts[:-1]):
         return 'only the last part may have decimals'
     limited = style.normalized and \
@@ -273,6 +286,17 @@ def _broken_rule(format_: DurationFormat, parts: list[_Part],
     if not style.short_forms and not _complete(format_, parts):
         return 'every part must be written in full here'
     return None
+
+
+def _not_accepted(format_: DurationFormat, style: DurationStyle) -> str:
+    """Return why a format a style does not accept is refused.
+
+    With a larger unit accepted, the unit of the format may still follow
+    it, so only leading with it is refused, see _NOT_LEADING.
+    """
+    if _RANK[format_] < _largest_rank(style.accepted):
+        return _NOT_LEADING.get(format_, _NOT_ACCEPTED[format_])
+    return _NOT_ACCEPTED[format_]
 
 
 def _too_large(parts: list[_Part]) -> Optional[str]:
@@ -296,12 +320,17 @@ def _complete(format_: DurationFormat, parts: list[_Part]) -> bool:
     return units == list(_UNITS[_UNITS.index(units[0]):])
 
 
-def format_duration(value: timedelta, style: DurationStyle) -> str:
+def format_duration(value: timedelta, style: DurationStyle,
+                    rounding: Literal['nearest', 'up', 'down'] = 'nearest'
+                    ) -> str:
     """Return a duration written in a style's preferred way.
 
     The text reads back under the style as the same value, except that
-    a preferred HOURS rounds to millionths of an hour. Raises ValueError
-    for a negative duration, which no text gives.
+    a preferred HOURS rounds to millionths of an hour: to the nearest by
+    default, or up or down, such as for a minimum or maximum the text
+    must not fall outside of. It never rounds past the largest timedelta,
+    so the text always reads back. Raises ValueError for a negative
+    duration, which no text gives.
     """
     if value < timedelta(0):
         raise ValueError('a duration must not be negative')
@@ -313,7 +342,7 @@ def format_duration(value: timedelta, style: DurationStyle) -> str:
     if format_ is DurationFormat.DAYS:
         return ' '.join(_day_parts(micro, style, lead=True))
     if format_ is DurationFormat.HOURS:
-        return _hours_text(micro)
+        return _hours_text(micro, _ROUNDING[rounding])
     if format_ is DurationFormat.CLOCK:
         return _clock_text(micro)
     return _seconds_text(micro)
@@ -367,12 +396,13 @@ def _seconds_text(micro: int) -> str:
     return f'{seconds}{_fraction(rest)}'
 
 
-def _hours_text(micro: int) -> str:
+def _hours_text(micro: int, offset: int) -> str:
     """Return a value as hours with 'h', rounded to millionths of an hour.
 
-    A millionth of an hour is 3600 microseconds, and a half rounds up.
+    A millionth of an hour is 3600 microseconds; the offset added before
+    dividing rounds it, see _ROUNDING, at most to the largest timedelta.
     """
-    millionths = (micro + 1800) // 3600
+    millionths = min((micro + offset) // 3600, _MAX_MILLIONTHS)
     hours, rest = divmod(millionths, 1_000_000)
     return f'{hours}{_fraction(rest)} h'
 

@@ -73,8 +73,8 @@ def valid_cell_prefills(cells: Sequence[Sequence[AskCell]],
     are those of PartMatrixValidationRes.prefill_values: a prefill aimed
     at the changed cell is skipped; a position outside the matrix raises
     IndexError, and a label cell or a value of the wrong type raises
-    TypeError; a choice value not among the cell's choices and any
-    prefill of a sensitive cell are dropped.
+    TypeError; a choice value not among the cell's choices, a negative
+    duration and any prefill of a sensitive cell are dropped.
     """
     for pair, value in prefill_values:
         position = CellPosition(*pair)

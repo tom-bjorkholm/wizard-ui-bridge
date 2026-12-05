@@ -6,6 +6,7 @@
 
 import tkinter as tk
 import tkinter.font as tkfont
+from datetime import date
 from typing import Callable, Optional
 import pytest
 from wizard_ui_bridge import AnswerCells, AskCell, CellPosition, \
@@ -13,10 +14,12 @@ from wizard_ui_bridge import AnswerCells, AskCell, CellPosition, \
     MatrixDimensions, MatrixRequest, PartMatrixValidationRes, \
     PrefillCellValues, \
     PartialMatrixValidator, AskLabelCell, AskIntCell, AskTextCell, \
-    AskYesNoCell, AnswerIntCell, AnswerTextCell, AnswerYesNoCell
+    AskYesNoCell, AnswerIntCell, AnswerTextCell, AnswerYesNoCell, \
+    AskDateCell, AskDurationCell, AskFloatCell, DurationFormat, DurationStyle
 from wizard_tk_bridge.wizard_matrix import ADD_COLUMN, ADD_ROW, \
     LABEL_WRAP, REMOVE_COLUMN, REMOVE_ROW, MatrixEditor
-from .gui_test_helpers import find_widgets, gui_root, \
+from wizard_tk_bridge.wizard_pick_row import HintEntry, TypedInput
+from .gui_test_helpers import find_widgets, gui_root, submit_then_leave, \
     record_focus, set_entry
 
 _POS = CellPosition
@@ -83,6 +86,55 @@ def _status(editor: MatrixEditor) -> str:
     """Return the text of the editor's status line."""
     # pylint: disable-next=protected-access
     return str(editor._status.cget('text'))
+
+
+def _typed(editor: MatrixEditor, row: int, column: int) -> TypedInput:
+    """Return the typed input of one typed cell of the editor."""
+    # pylint: disable-next=protected-access
+    cell_input = editor._cell(_POS(row, column)).cell_input
+    assert cell_input is not None and cell_input.typed is not None
+    return cell_input.typed
+
+
+def test_matrix_submit_tidies() -> None:
+    """Test a failed submit keeps its message when the focus then moves.
+
+    Submitting tidies the duration cell still holding the focus, so its
+    tidy when the focus moves on to the invalid cell changes nothing.
+    """
+    style = DurationStyle(rewritten=frozenset({DurationFormat.CLOCK}))
+    cells: list[list[AskCell]] = [[
+        AskDurationCell(None, duration_style=style, nullable=True),
+        AskIntCell(None)]]
+    with gui_root() as root:
+        request = _request(cells, MatrixDimensions.fixed(1, 2))
+        editor, recorded = _build(root, request)
+        typed = _typed(editor, 0, 0)
+        assert isinstance(typed, HintEntry)
+        submit_then_leave(editor.submit, typed)
+        assert not recorded
+        assert _status(editor) != ''
+
+
+def test_matrix_date_disabled() -> None:
+    """Test a disabled date cell greys its Pick button and takes a prefill.
+
+    The prefill is written into the disabled cell, which stays disabled.
+    """
+    cells: list[list[AskCell]] = [[AskDateCell(None, nullable=True),
+                                   AskFloatCell(None)]]
+    validator = _Validator(PartMatrixValidationRes(
+        True, '', disable_cells=(_POS(0, 0),),
+        prefill_values=((_POS(0, 0), date(2026, 8, 1)),)))
+    with gui_root() as root:
+        request = _request(cells, MatrixDimensions.fixed(1, 2), validator)
+        editor, _ = _build(root, request)
+        frame = _widget(editor, 0, 0)
+        states = [str(widget.cget('state'))
+                  for widget in find_widgets(frame, tk.Button)
+                  + find_widgets(frame, tk.Entry)]
+        assert states == ['disabled', 'disabled']
+        assert _typed(editor, 0, 0).text() == '2026-08-01'
 
 
 def _change(editor: MatrixEditor, row: int, column: int) -> None:

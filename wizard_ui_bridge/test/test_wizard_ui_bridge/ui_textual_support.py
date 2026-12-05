@@ -44,6 +44,23 @@ def typed_then(app: _FormApp, text: str, read: Callable[[], _T]) -> _T:
     return asyncio.run(scenario())
 
 
+def prefill_shown(app: _FormApp, text: str) -> str:
+    """Type text into a form's first field, read the second, then submit.
+
+    Returns what the second field shows once the change, and any prefill
+    the validator writes in answer to it, have been handled; the answers
+    are the app's return value when the form was accepted.
+    """
+    async def scenario() -> str:
+        async with app.run_test() as pilot:
+            app.query_one('#field_0', Input).value = text
+            await pilot.pause()
+            shown = app.query_one('#field_1', Input).value
+            await pilot.click('#submit')
+            return shown
+    return asyncio.run(scenario())
+
+
 # A text that Textual markup would change: a tag it hides and a closing
 # tag without an opening one, which makes markup parsing fail.
 MARKUP = 'Use [red] or [/x] here'

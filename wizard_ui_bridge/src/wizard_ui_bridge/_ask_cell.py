@@ -14,11 +14,12 @@ until the text parses within its bounds, see wizard_ui_bridge.parse.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from typing import TYPE_CHECKING, Optional, Protocol
+from typing import TYPE_CHECKING, Callable, Optional, Protocol
 from wizard_ui_bridge.matrix_cell_defs import AskCell, AskTextCell, \
     AskIntCell, AskPathCell, AskYesNoCell, AskChoiceCell, \
     AskMultiChoiceCell, PrefillValueType
-from wizard_ui_bridge._help import help_kwargs
+from wizard_ui_bridge._help import accepts_keyword, help_kwargs, \
+    warn_deprecated
 from wizard_ui_bridge._start import start_args
 from wizard_ui_bridge.parse import TYPED_CELLS, field_hint, \
     format_optional, is_typed, resolve_typed
@@ -133,16 +134,32 @@ def _ask_choice_value(bridge: 'WizardUiBridge', question: str,
     """Ask a choice, passing nullable only when it is set.
 
     A bridge whose ask_choice() predates the nullable parameter still
-    asks a non-nullable choice this way.
+    asks a non-nullable choice this way. It asks a nullable choice as
+    one that is not nullable, so the user must choose, and a
+    DeprecationWarning names the method; with no choices at all there is
+    nothing to choose, and the answer is None without asking.
     """
     extra = help_kwargs(bridge.ask_choice, cell.help_text)
     default, nullable, start = start_args(bridge.ask_choice, cell.start_value,
                                           cell.default, cell.nullable)
+    if nullable and not accepts_keyword(bridge.ask_choice, 'nullable'):
+        _warn_not_nullable(bridge.ask_choice)
+        if not cell.choices:
+            return None
+        nullable = False
     if nullable:
         return bridge.ask_choice(question, choices=cell.choices, nullable=True,
                                  **start, **extra)
     return bridge.ask_choice(question, choices=cell.choices, default=default,
                              **start, **extra)
+
+
+def _warn_not_nullable(method: Callable[..., object]) -> None:
+    """Warn that a nullable choice is asked as one that is not nullable."""
+    name = getattr(method, '__qualname__', repr(method))
+    warn_deprecated(f'{name}() does not accept the keyword-only parameter '
+                    'nullable. This is deprecated; please add it. A '
+                    'nullable choice is asked as one that is not nullable.')
 
 
 def _ask_multi_value(bridge: 'WizardUiBridge', question: str,

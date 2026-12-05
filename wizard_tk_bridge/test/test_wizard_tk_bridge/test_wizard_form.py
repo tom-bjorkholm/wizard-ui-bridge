@@ -16,10 +16,12 @@ from wizard_ui_bridge import AnswerFields, AnswerField, AskField, \
     AskYesNoField, AskChoiceField, AskMultiChoiceField, AskFloatField, \
     AskDateField, AskDurationField, AnswerTextField, AnswerIntField, \
     AnswerPathField, AnswerYesNoField, AnswerChoiceField, \
-    AnswerMultiChoiceField, AnswerFloatField, AnswerDateField
+    AnswerMultiChoiceField, AnswerFloatField, AnswerDateField, \
+    DurationFormat, DurationStyle
 from wizard_tk_bridge.auto_scroll import _wheel_area
 from wizard_tk_bridge.wizard_form import FormEditor, handles_field
-from .gui_test_helpers import gui_root, record_focus
+from wizard_tk_bridge.wizard_pick_row import HintEntry
+from .gui_test_helpers import gui_root, record_focus, submit_then_leave
 
 
 def _build(root: tk.Tk, fields: Sequence[AskField],
@@ -137,6 +139,65 @@ def test_form_int_oor_blocks() -> None:
         assert not recorded
         # pylint: disable-next=protected-access
         assert 'between 1 and 5' in editor._status.cget('text')
+
+
+def test_form_submit_tidies() -> None:
+    """Test a failed submit keeps its message when the focus then moves.
+
+    Submitting tidies the duration still holding the focus, so its tidy
+    when the focus moves on to the invalid field changes nothing and
+    cannot replace the message shown.
+    """
+    style = DurationStyle(rewritten=frozenset({DurationFormat.CLOCK}))
+    with gui_root() as root:
+        fields: list[AskField] = [
+            AskDurationField('L', None, duration_style=style, nullable=True),
+            AskIntField('Age', None)]
+        editor, recorded = _build(root, fields)
+        # pylint: disable-next=protected-access
+        typed = editor._rows[0].cell_input.typed
+        assert isinstance(typed, HintEntry)
+        submit_then_leave(editor.submit, typed)
+        assert not recorded
+        # pylint: disable-next=protected-access
+        assert editor._status.cget('text').startswith('Age: ')
+
+
+def _show_in(root: tk.Tk, widget: tk.Misc) -> None:
+    """Pack the frame that holds widget directly in root, so it shows."""
+    while widget.master is not root:
+        assert widget.master is not None
+        widget = widget.master
+    assert isinstance(widget, tk.Frame)
+    widget.pack()
+
+
+@pytest.mark.focus_sensitive
+def test_form_real_tab() -> None:
+    """Test tabbing into an empty required field shows no complaint.
+
+    Tab moves the focus on its press, so its release reaches the next
+    field, which the key did not change.
+    """
+    with gui_root() as root:
+        root.deiconify()
+        fields: list[AskField] = [AskTextField('A', None, default='x'),
+                                  AskIntField('B', None)]
+        editor, _ = _build(root, fields)
+        # pylint: disable-next=protected-access
+        first = editor._rows[0].cell_input.widget
+        _show_in(root, first)
+        root.update()
+        first.focus_force()
+        root.update()
+        first.event_generate('<KeyPress-Tab>', when='now')
+        root.update()
+        focused = root.focus_get()
+        assert focused is not None and focused is not first
+        focused.event_generate('<KeyRelease-Tab>', when='now')
+        root.update()
+        # pylint: disable-next=protected-access
+        assert editor._status.cget('text') == ''
 
 
 def test_field_error_labelled() -> None:

@@ -29,8 +29,9 @@ from wizard_ui_bridge import AskField, AskChoiceField, AskIntField, \
 from wizard_ui_bridge.textual_bridge import _FormApp
 from wizard_ui_bridge._textual_widgets import _cell_position, \
     _field_index
-from .ui_textual_support import drive, open_picker, submit_typed, \
-    _CannedBridge, _submitted, disabled_after, tooltip_text, typed_then
+from .ui_textual_support import drive, open_picker, prefill_shown, \
+    submit_typed, _CannedBridge, _submitted, disabled_after, tooltip_text, \
+    typed_then
 
 
 def _sample_form() -> list[AskField]:
@@ -530,15 +531,7 @@ def test_prefill_text() -> None:
             prefill = ((1, f'derived {key.value}'),)
         return PartFormValidationResult(True, '', (), prefill)
     app = _FormApp('H', fields, [], rule)
-
-    async def scenario() -> str:
-        async with app.run_test() as pilot:
-            app.query_one('#field_0', Input).value = 'ABC'
-            await pilot.pause()
-            shown = app.query_one('#field_1', Input).value
-            await pilot.click('#submit')
-            return shown
-    assert asyncio.run(scenario()) == 'derived ABC'
+    assert prefill_shown(app, 'ABC') == 'derived ABC'
     assert _submitted(app)[1].value == 'derived ABC'
 
 
@@ -725,15 +718,7 @@ def test_prefill_int() -> None:
             prefill = ((1, 42),)
         return PartFormValidationResult(True, '', (), prefill)
     app = _FormApp('H', fields, [], rule)
-
-    async def scenario() -> str:
-        async with app.run_test() as pilot:
-            app.query_one('#field_0', Input).value = 'x'
-            await pilot.pause()
-            shown = app.query_one('#field_1', Input).value
-            await pilot.click('#submit')
-            return shown
-    assert asyncio.run(scenario()) == '42'
+    assert prefill_shown(app, 'x') == '42'
     assert _submitted(app)[1].value == 42
 
 
@@ -753,15 +738,7 @@ def test_prefill_path(tmp_path: Path) -> None:
             prefill = ((1, target),)
         return PartFormValidationResult(True, '', (), prefill)
     app = _FormApp('H', fields, [], rule)
-
-    async def scenario() -> str:
-        async with app.run_test() as pilot:
-            app.query_one('#field_0', Input).value = 'x'
-            await pilot.pause()
-            shown = app.query_one('#field_1', Input).value
-            await pilot.click('#submit')
-            return shown
-    assert asyncio.run(scenario()) == str(target)
+    assert prefill_shown(app, 'x') == str(target)
     assert _submitted(app)[1].value == target
 
 

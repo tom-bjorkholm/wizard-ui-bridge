@@ -13,13 +13,14 @@ import pytest
 from textual.containers import Grid, ScrollableContainer
 from textual.pilot import Pilot
 from textual.widgets import Button, Input, Static
-from wizard_ui_bridge import AnswerCells, AskCell, MatrixDimension, \
+from wizard_ui_bridge import AnswerCells, AskCell, CellPosition, \
+    MatrixDimension, \
     MatrixDimensions, PartMatrixValidationRes, PathAskOptions, AskLabelCell, \
     AskPathCell, AskTextCell
 from wizard_ui_bridge._path import _PickerScreen
 from wizard_ui_bridge._textual_matrix import _MatrixApp, ADD_COLUMN, \
     ADD_ROW, REMOVE_COLUMN, REMOVE_ROW
-from .textual_matrix_support import RESIZABLE, SHEET, Recorder, \
+from .textual_matrix_support import FIXED, RESIZABLE, SHEET, Recorder, \
     focused_id, matrix_request, run_matrix, status, type_in
 
 
@@ -184,6 +185,37 @@ def test_focus_added() -> None:
         return [row, focused_id(app)]
     assert run_matrix(matrix_request(SHEET, RESIZABLE), script)[1] == \
         ['cell_3_1', 'cell_1_3']
+
+
+_LABELS: tuple[tuple[AskCell, ...], ...] = (
+    (AskLabelCell('A'), AskLabelCell('B')),)
+_INPUTS_OFF = Recorder(PartMatrixValidationRes(
+    True, '', disable_cells=tuple(CellPosition(row, column)
+                                  for row in (1, 2) for column in (1, 2))))
+_NO_ROWS = MatrixDimensions(MatrixDimension(0, 3), MatrixDimension(3, 3),
+                            MatrixDimension(0, 3))
+
+
+@pytest.mark.parametrize('cells, dims, validator', [
+    (SHEET, FIXED, _INPUTS_OFF),
+    (_LABELS, MatrixDimensions.fixed(1, 2), None),
+    (SHEET, _NO_ROWS, None)])
+def test_focus_no_input(cells: tuple[tuple[AskCell, ...], ...],
+                        dims: MatrixDimensions,
+                        validator: Optional[Recorder]) -> None:
+    """With no enabled input the submit button gets the first focus.
+
+    That is so when the validator disables every input, every cell is a
+    label, or the matrix starts with no rows; never the scroll around
+    the cells.
+    """
+    async def script(app: _MatrixApp,
+                     pilot: Pilot[AnswerCells]) -> Optional[str]:
+        """Return the id of the widget focused once the screen shows."""
+        _ = pilot
+        return focused_id(app)
+    request = matrix_request(cells, dims, validator)
+    assert run_matrix(request, script)[1] == 'submit'
 
 
 def _enabled_focus(app: _MatrixApp) -> bool:

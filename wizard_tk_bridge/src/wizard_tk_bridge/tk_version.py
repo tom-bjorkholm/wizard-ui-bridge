@@ -26,6 +26,8 @@ from typing import Optional
 
 FIRST_DARWIN_OF_MACOS_27 = (26,)
 MIN_TK_ON_MACOS_27 = (9, 0, 5)
+# The number a pre-release letter of a Tk patch level counts as.
+_PRE_RELEASE = {'a': -2, 'b': -1}
 OLD_TK_TITLE = 'Tk version too old'
 _REPORTED = threading.Event()
 
@@ -107,12 +109,16 @@ def _tk_patch_level(widget: Optional[tk.Misc]) -> str:
 
 
 def _numbers(version: str) -> tuple[int, ...]:
-    """Return the numbers of a version, so that '9.0b3' gives (9, 0, 3).
+    """Return the numbers of a version, so that '9.0b3' gives (9, 0, -1, 3).
 
-    A beta release of 9.0 thus compares as older than 9.0.5, as it is,
-    and a version with no numbers at all as older than any other.
+    The alpha and beta letters count as -2 and -1, so every alpha or beta
+    release of 9.0 compares as older than the release 9.0.0, as it is,
+    and an alpha as older than a beta. A version with no numbers at all
+    compares as older than any other.
     """
-    return tuple(int(number) for number in re.findall(r'\d+', version))
+    return tuple(_PRE_RELEASE[token] if token in _PRE_RELEASE
+                 else int(token)
+                 for token in re.findall(r'\d+|[ab]', version))
 
 
 def _old_tk_message(level: str) -> str:

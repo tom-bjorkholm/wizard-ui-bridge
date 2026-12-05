@@ -20,6 +20,7 @@
     * [value](#wizard_tk_bridge.wizard_cell.CellInput.value)
     * [error](#wizard_tk_bridge.wizard_cell.CellInput.error)
     * [write](#wizard_tk_bridge.wizard_cell.CellInput.write)
+    * [tidy](#wizard_tk_bridge.wizard_cell.CellInput.tidy)
     * [main\_widget](#wizard_tk_bridge.wizard_cell.CellInput.main_widget)
     * [set\_width](#wizard_tk_bridge.wizard_cell.CellInput.set_width)
     * [set\_enabled](#wizard_tk_bridge.wizard_cell.CellInput.set_enabled)
@@ -31,6 +32,7 @@
   * [style\_input](#wizard_tk_bridge.gui_style.style_input)
   * [choice\_combo](#wizard_tk_bridge.gui_style.choice_combo)
   * [focus\_first\_input](#wizard_tk_bridge.gui_style.focus_first_input)
+  * [bind\_typing](#wizard_tk_bridge.gui_style.bind_typing)
   * [bind\_submit](#wizard_tk_bridge.gui_style.bind_submit)
 * [wizard\_tk\_bridge.wizard\_pick\_row](#wizard_tk_bridge.wizard_pick_row)
   * [TypedInput](#wizard_tk_bridge.wizard_pick_row.TypedInput)
@@ -38,17 +40,20 @@
     * [text](#wizard_tk_bridge.wizard_pick_row.TypedInput.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.TypedInput.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.TypedInput.set_enabled)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.TypedInput.tidy)
   * [HintEntry](#wizard_tk_bridge.wizard_pick_row.HintEntry)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_pick_row.HintEntry.__init__)
     * [text](#wizard_tk_bridge.wizard_pick_row.HintEntry.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.HintEntry.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.HintEntry.set_enabled)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.HintEntry.tidy)
   * [PickRow](#wizard_tk_bridge.wizard_pick_row.PickRow)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_pick_row.PickRow.__init__)
     * [entry](#wizard_tk_bridge.wizard_pick_row.PickRow.entry)
     * [text](#wizard_tk_bridge.wizard_pick_row.PickRow.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.PickRow.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.PickRow.set_enabled)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.PickRow.tidy)
 * [wizard\_tk\_bridge.wizard\_calendar](#wizard_tk_bridge.wizard_calendar)
   * [CalendarPicker](#wizard_tk_bridge.wizard_calendar.CalendarPicker)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_calendar.CalendarPicker.__init__)
@@ -428,7 +433,21 @@ def write(value: PrefillValueType) -> None
 Write a prefill value into the input, even when it is disabled.
 
 The value has been checked against the cell type, see
-wizard_ui_bridge.form_helpers.prefill_value().
+wizard_ui_bridge.form_helpers.prefill_value(). A text input
+already showing the value, in any way of writing it such as
+'2.50' for 2.5, keeps its text.
+
+<a id="wizard_tk_bridge.wizard_cell.CellInput.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite a typed input's text into its preferred way, if needed.
+
+Only a typed input has a text to tidy, see HintEntry.tidy().
 
 <a id="wizard_tk_bridge.wizard_cell.CellInput.main_widget"></a>
 
@@ -545,7 +564,8 @@ field and a thin border so it stands out. :func:`choice_combo` builds a
 styled read-only drop-down that a nullable choice can empty again.
 :func:`focus_first_input` puts the keyboard focus on the first editable
 widget of a window, so the user can start typing as soon as the window
-opens. :func:`bind_submit` lets Return in an input confirm the prompt.
+opens. :func:`bind_submit` lets Return in an input confirm the prompt,
+and :func:`bind_typing` reports the keys that change an entry's text.
 
 <a id="wizard_tk_bridge.gui_style.style_input"></a>
 
@@ -587,6 +607,22 @@ def focus_first_input(window: tk.Misc) -> None
 ```
 
 Give the keyboard focus to the first editable input, if any.
+
+<a id="wizard_tk_bridge.gui_style.bind_typing"></a>
+
+#### bind\_typing
+
+```python
+def bind_typing(entry: tk.Entry, change: Callable[[], None]) -> None
+```
+
+Call change after a key the user types has changed entry's text.
+
+The text is compared when a key is pressed and when it is released,
+so a key that edits nothing, such as an arrow, Shift or Tab, is not
+a change. Nor is the release of a key pressed in another widget,
+such as the Tab that moved the focus here or the Return that opened
+this prompt, since no press was seen here.
 
 <a id="wizard_tk_bridge.gui_style.bind_submit"></a>
 
@@ -674,6 +710,16 @@ def set_enabled(enabled: bool) -> None
 
 Enable or disable the input for user editing.
 
+<a id="wizard_tk_bridge.wizard_pick_row.TypedInput.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite the text into its preferred way, as on leaving it.
+
 <a id="wizard_tk_bridge.wizard_pick_row.HintEntry"></a>
 
 ## HintEntry Objects
@@ -732,6 +778,20 @@ def set_enabled(enabled: bool) -> None
 ```
 
 Enable or disable the entry for user editing.
+
+<a id="wizard_tk_bridge.wizard_pick_row.HintEntry.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite the entered text with the tidy function, if it changes.
+
+Called when the user leaves the entry, and when the form or
+matrix is submitted, which leaves it too; a rewritten text is
+reported through on_change. Empty text is left alone.
 
 <a id="wizard_tk_bridge.wizard_pick_row.PickRow"></a>
 
@@ -795,6 +855,16 @@ def set_enabled(enabled: bool) -> None
 
 Enable or disable both the entry and the Pick button.
 
+<a id="wizard_tk_bridge.wizard_pick_row.PickRow.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Do nothing: a date or date-time is never rewritten.
+
 <a id="wizard_tk_bridge.wizard_calendar"></a>
 
 # wizard\_tk\_bridge.wizard\_calendar
@@ -817,9 +887,11 @@ the calendar is open.
 A modal wizard host holds its own grab, which would otherwise starve this
 separate window of pointer and keyboard events. The calendar therefore
 takes the grab (and the keyboard focus) while it is open, and hands it
-back to the host window when it closes -- but only when that host held a
-grab in the first place, so opening a calendar over a non-modal, embedded
-wizard never makes it modal.
+back to the window that held it when it closes -- but only when a window
+held a grab in the first place, so opening a calendar over a non-modal,
+embedded wizard never makes it modal, also when an application window
+around it holds the grab. The close-window key closes the calendar as
+Cancel does, see close_binding.
 
 <a id="wizard_tk_bridge.wizard_calendar.CalendarPicker"></a>
 
@@ -853,7 +925,8 @@ On macOS the Tk toolkit does not close a window when the user presses
 Cmd-W, so every secondary window binds that key here. Cmd-W is bound on
 macOS only: elsewhere Tk reads Command as the Mod1 modifier, which is
 Alt on X11 and may stand for NumLock on Windows. Ctrl-W is bound on
-Windows, its customary close-window shortcut. The bound action
+Windows, its customary close-window shortcut. The key works with Caps
+Lock on too, when Tk reads it as a capital W. The bound action
 defaults to destroying the window but may be the window's own cancel or
 abort handler, so the key behaves exactly like the window close button.
 
@@ -960,10 +1033,13 @@ def submit() -> None
 
 Validate the whole form and submit its answers when valid.
 
-The validator runs first, so the rows it disables are not
-checked. Every enabled field must then pass its own check, and
-the first that does not gets the keyboard focus. Last the
-validator must accept the form.
+Submitting leaves the focused field, so every input is tidied
+first, see CellInput.tidy(); a tidy when the focus then moves
+changes nothing, so it cannot replace the message shown. The
+validator runs next, so the rows it disables are not checked.
+Every enabled field must then pass its own check, and the first
+that does not gets the keyboard focus. Last the validator must
+accept the form.
 
 <a id="wizard_tk_bridge.tk_bridge"></a>
 
@@ -1448,7 +1524,10 @@ def submit() -> None
 
 Validate the whole matrix and submit its answers when valid.
 
-The partial validator runs first, so the cells it disables are not
+Submitting leaves the focused cell, so every input is tidied
+first, see CellInput.tidy(); a tidy when the focus then moves
+changes nothing, so it cannot replace the message shown. The
+partial validator runs next, so the cells it disables are not
 checked. Every enabled cell must then pass its own check, and the
 first that does not gets the keyboard focus. Last the validator
 must accept the matrix.

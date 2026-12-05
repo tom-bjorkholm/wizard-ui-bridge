@@ -11,7 +11,8 @@ of duration_hint(), and rewrite_duration().
 # MIT License
 
 from datetime import timedelta
-from typing import Optional
+from itertools import combinations, product
+from typing import Literal, Optional
 
 import pytest
 
@@ -31,6 +32,16 @@ _COURSE = DurationStyle(accepted=frozenset({_F.WEEKS, _F.DAYS, _F.HOURS,
                         preferred=_F.WEEKS, normalized=True)
 _FULL = DurationStyle(short_forms=False, preferred=_F.WEEKS)
 _HOURS = DurationStyle(preferred=_F.HOURS)
+_DAYS = DurationStyle(accepted=frozenset({_F.DAYS}))
+_WEEKS = DurationStyle(accepted=frozenset({_F.WEEKS}), preferred=_F.WEEKS)
+_WEEKS_SECONDS = DurationStyle(accepted=frozenset({_F.WEEKS, _F.SECONDS}),
+                               preferred=_F.WEEKS)
+# Weeks and days, every part written and days under a week.
+_STRICT = DurationStyle(accepted=frozenset({_F.WEEKS, _F.DAYS}),
+                        preferred=_F.WEEKS, short_forms=False, normalized=True)
+# A clock, or seconds under a minute.
+_STOPWATCH = DurationStyle(accepted=frozenset({_F.SECONDS, _F.CLOCK}),
+                           preferred=_F.CLOCK, normalized=True)
 _HINT = ("a duration as '<w> w <d> d HH:MM:SS', '<d> d HH:MM:SS', "
          "'<h> h', 'HH:MM:SS' or a number of seconds")
 
@@ -117,9 +128,10 @@ def test_parse_default(text: str, value: timedelta,
 
 
 @pytest.mark.parametrize('text', [
-    '', '   ', 'x', '-5', '+5', '1e3', '05:30', '5 h 3:00:00', '1 d 2',
-    '2 d 1 w', '5 m', '1:2:3:4', '9' * 5000, '9' * 5000 + ' d',
-    '999999999999 d', '9' * 400 + '.5 h'])
+    '0:1.5:00', '1.5:00:00', '.5 h', '5. h', '1_000', '', '   ', 'x',
+    '-5', '+5', '1e3', '05:30', '5 h 3:00:00', '1 d 2', '2 d 1 w', '5 m',
+    '1:2:3:4', '9' * 5000, '9' * 5000 + ' d', '999999999999 d',
+    '9' * 400 + '.5 h'])
 def test_parse_unreadable(text: str) -> None:
     """Text that is no duration, or too large, asks for the hint.
 
@@ -158,7 +170,19 @@ def test_parse_unreadable(text: str) -> None:
     (_FULL, '3 d 5 h', 'Please enter 3 d 05:00:00 instead: every part must '
      'be written in full here.'),
     (_FULL, '1 w 05:00:00', 'Please enter 1 w 0 d 05:00:00 instead: every '
-     'part must be written in full here.')])
+     'part must be written in full here.'),
+    (_DAYS, '5 h', "Please enter 0 d 5 h instead: a duration must not "
+     "start with hours written with 'h' here."),
+    (_DAYS, '05:00:00', "Please enter 0 d 5 h instead: a duration as only "
+     "'HH:MM:SS' is not accepted here."),
+    (_WEEKS, '2 d', 'Please enter 0 w 2 d instead: a duration must not '
+     'start with days here.'),
+    (_COURSE, '7.0 d', 'Please enter 1 w instead: days must be less than '
+     '7.'),
+    (_STRICT, '8 d 00:00:00', 'Please enter 1 w 1 d 00:00:00 instead: days '
+     'must be less than 7.'),
+    (_STOPWATCH, '90', 'Please enter 00:01:30 instead: seconds must be '
+     'less than 60.')])
 def test_parse_broken_rule(style: DurationStyle, text: str,
                            message: str) -> None:
     """Text breaking a rule of the style suggests the preferred text."""
@@ -176,13 +200,24 @@ def test_parse_broken_rule(style: DurationStyle, text: str,
     (_WORK, '5400', timedelta(seconds=5400)),
     (_FULL, '1 w 0 d 05:00:00', timedelta(days=7, hours=5)),
     (_FULL, '5 h', timedelta(hours=5)),
-    (_FULL, '90', timedelta(seconds=90))])
+    (_FULL, '90', timedelta(seconds=90)),
+    (_COURSE, '6.5 d', timedelta(days=6, hours=12)),
+    (_DEFAULT, '1 w 2.5 d', timedelta(days=9, hours=12)),
+    (_STRICT, '6 d 00:00:00', timedelta(days=6)),
+    (_STRICT, '0 d 05:00:00', timedelta(hours=5)),
+    (_STOPWATCH, '59.5', timedelta(seconds=59.5)),
+    (_DEFAULT, '00:00:00.0000005', timedelta(0)),
+    (_DEFAULT, '00:00:00.0000015', timedelta(microseconds=2)),
+    (_DEFAULT, '00:00:59.9999995', timedelta(minutes=1)),
+    (_DEFAULT, ' 5 H ', timedelta(hours=5))])
 def test_parse_style_ok(style: DurationStyle, text: str,
                         value: timedelta) -> None:
     """Text keeping a style's rules reads as its value.
 
     A normalized style lets the largest accepted unit grow without bound,
     and without short forms HOURS and SECONDS are still single numbers.
+    Only the last part may have decimals, also a leading one, and the
+    exact sum is rounded once to microseconds, half to even.
     """
     assert parse_duration(text, style)[0] == value
 
@@ -216,7 +251,10 @@ def test_parse_style_ok(style: DurationStyle, text: str,
                    preferred=_F.WEEKS), timedelta(hours=3), '3 h'),
     (DurationStyle(accepted=frozenset({_F.DAYS, _F.HOURS}),
                    preferred=_F.DAYS), timedelta(minutes=90),
-     '0 d 01:30:00')])
+     '0 d 01:30:00'),
+    (DurationStyle(accepted=frozenset({_F.DAYS, _F.HOURS}),
+                   short_forms=False), timedelta(hours=5), '0 d 05:00:00'),
+    (_WORK, timedelta(hours=4999, seconds=16.25), '4999:00:16.25')])
 def test_format_duration(style: DurationStyle, value: timedelta,
                          text: str) -> None:
     """A value is written in the preferred way of the style.
@@ -237,6 +275,25 @@ def test_format_duration(style: DurationStyle, value: timedelta,
 def test_format_hours(value: timedelta, text: str) -> None:
     """A preferred HOURS rounds to millionths of an hour, a half up."""
     assert format_duration(value, _HOURS) == text
+
+
+@pytest.mark.parametrize('value, rounding, text', [
+    (timedelta(minutes=20), 'up', '0.333334 h'),
+    (timedelta(minutes=20), 'down', '0.333333 h'),
+    (timedelta(minutes=40), 'nearest', '0.666667 h'),
+    (timedelta(minutes=40), 'down', '0.666666 h'),
+    (timedelta(hours=5), 'up', '5 h'), (timedelta(hours=5), 'down', '5 h'),
+    (timedelta.max, 'nearest', '23999999999.999999 h'),
+    (timedelta.max, 'up', '23999999999.999999 h')])
+def test_hours_rounding(value: timedelta, rounding: Literal['nearest', 'up',
+                                                            'down'],
+                        text: str) -> None:
+    """A preferred HOURS rounds as asked, never past the largest value.
+
+    The text of the largest timedelta thus still reads back.
+    """
+    assert format_duration(value, _HOURS, rounding) == text
+    assert parse_duration(text, _HOURS)[0] <= timedelta.max
 
 
 def test_hours_rounds_value() -> None:
@@ -275,7 +332,53 @@ def test_round_trip(style: DurationStyle, value: timedelta) -> None:
     assert parse_duration(format_duration(value, style), style)[0] == value
 
 
+def _all_styles() -> list[DurationStyle]:
+    """Return every valid style that rewrites nothing."""
+    styles = []
+    for size in range(1, len(DurationFormat) + 1):
+        for accepted in combinations(DurationFormat, size):
+            for preferred, short, normal in product(accepted, (True, False),
+                                                    (True, False)):
+                try:
+                    styles.append(DurationStyle(frozenset(accepted), preferred,
+                                                short_forms=short,
+                                                normalized=normal))
+                except ValueError:
+                    pass
+    return styles
+
+
+def test_round_trip_all() -> None:
+    """Every value written in every valid style reads back under it.
+
+    It reads back exactly, or within the rounding to millionths of an
+    hour of a preferred HOURS, which at the largest value rounds down.
+    """
+    styles = _all_styles()
+    assert len(styles) > 200
+    for style in styles:
+        for value in _VALUES:
+            text = format_duration(value, style)
+            back = parse_duration(text, style)[0]
+            slack = timedelta(microseconds=3600) \
+                if style.preferred is _F.HOURS else timedelta(0)
+            assert abs(back - value) <= slack, (style, value, text)
+
+
+@pytest.mark.parametrize('style', [_WORK, _COURSE,
+                                   DurationStyle(rewritten=frozenset(_F))])
+@pytest.mark.parametrize('text', ['5.5 h', '5400', '30:00:00', '1 w 2 d',
+                                  '8 d', '0.000001', 'x'])
+def test_rewrite_idempotent(style: DurationStyle, text: str) -> None:
+    """Rewriting a rewritten text changes it no further."""
+    once = rewrite_duration(text, style)
+    assert rewrite_duration(once, style) == once
+
+
 @pytest.mark.parametrize('style, hint', [
+    (_WEEKS_SECONDS, "a duration as '<w> w <d> d HH:MM:SS' or a number of "
+     'seconds'),
+    (_DAYS, "a duration as '<d> d HH:MM:SS'"),
     (_DEFAULT, _HINT),
     (_WORK, "a duration as '<h> h', 'HH:MM:SS' or a number of seconds"),
     (DurationStyle(accepted=frozenset({_F.SECONDS}), preferred=_F.SECONDS),

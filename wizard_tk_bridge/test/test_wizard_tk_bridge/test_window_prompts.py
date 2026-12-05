@@ -17,9 +17,9 @@ from wizard_ui_bridge import PathAskOptions, WizardAbort, WizardBack, \
     WizardCancelLevel, WizardNavigation, WizardPathKind
 from wizard_ui_bridge.bridge_helpers import INT_ERROR
 from wizard_tk_bridge.wizard_window import WizardWindow
-from .gui_test_helpers import PromptDriver, answer_entry, answer_list, \
-    click_button, content_of, find_widgets, first_entry, gui_root, \
-    label_texts, prompt_window
+from .gui_test_helpers import PromptDriver, abort_prompt, answer_entry, \
+    answer_list, click_button, content_of, find_widgets, first_entry, \
+    gui_root, label_texts, prompt_window
 
 
 def _seen_answer(window: WizardWindow, seen: list[str], text: str) -> None:
@@ -384,6 +384,33 @@ def test_close_while_waiting() -> None:
         PromptDriver(root, window, [window.close])
         with pytest.raises(WizardAbort):
             window.ask_text('Name?', None, False, None)
+
+
+def test_abort_between() -> None:
+    """Test an abort asked for between prompts aborts the next, only.
+
+    Closing the window while no prompt waits is not lost, and once raised
+    it does not abort the prompt after that one too.
+    """
+    with prompt_window() as (root, window):
+        abort_prompt(window)
+        with pytest.raises(WizardAbort):
+            window.ask_text('Name?', None, False)
+        PromptDriver(root, window, [lambda: answer_entry(window, 'Ada')])
+        assert window.ask_text('Name?', None, False) == 'Ada'
+
+
+def test_back_between() -> None:
+    """Test a back request between prompts does not end the next prompt.
+
+    It can only come from the buttons of a prompt already answered, so
+    it is no request about the next one.
+    """
+    with prompt_window() as (root, window):
+        # pylint: disable-next=protected-access
+        window._back()
+        PromptDriver(root, window, [lambda: answer_entry(window, 'Ada')])
+        assert window.ask_text('Name?', None, False) == 'Ada'
 
 
 @pytest.mark.parametrize('outcome', ['kept', 'gone', 'refused'])

@@ -26,6 +26,7 @@
   * [\_wheel\_amount](#wizard_tk_bridge.auto_scroll._wheel_amount)
 * [wizard\_tk\_bridge.\_no\_text\_io](#wizard_tk_bridge._no_text_io)
   * [NoTextIO](#wizard_tk_bridge._no_text_io.NoTextIO)
+    * [\_\_init\_\_](#wizard_tk_bridge._no_text_io.NoTextIO.__init__)
     * [write](#wizard_tk_bridge._no_text_io.NoTextIO.write)
     * [writelines](#wizard_tk_bridge._no_text_io.NoTextIO.writelines)
     * [flush](#wizard_tk_bridge._no_text_io.NoTextIO.flush)
@@ -44,6 +45,8 @@
   * [HelpTooltip](#wizard_tk_bridge.wizard_cell.HelpTooltip)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_cell.HelpTooltip.__init__)
     * [show](#wizard_tk_bridge.wizard_cell.HelpTooltip.show)
+    * [\_left](#wizard_tk_bridge.wizard_cell.HelpTooltip._left)
+    * [\_covers](#wizard_tk_bridge.wizard_cell.HelpTooltip._covers)
     * [hide](#wizard_tk_bridge.wizard_cell.HelpTooltip.hide)
     * [\_position](#wizard_tk_bridge.wizard_cell.HelpTooltip._position)
   * [\_hint\_note](#wizard_tk_bridge.wizard_cell._hint_note)
@@ -52,6 +55,9 @@
     * [value](#wizard_tk_bridge.wizard_cell.CellInput.value)
     * [error](#wizard_tk_bridge.wizard_cell.CellInput.error)
     * [write](#wizard_tk_bridge.wizard_cell.CellInput.write)
+    * [\_shows](#wizard_tk_bridge.wizard_cell.CellInput._shows)
+    * [\_text](#wizard_tk_bridge.wizard_cell.CellInput._text)
+    * [tidy](#wizard_tk_bridge.wizard_cell.CellInput.tidy)
     * [main\_widget](#wizard_tk_bridge.wizard_cell.CellInput.main_widget)
     * [set\_width](#wizard_tk_bridge.wizard_cell.CellInput.set_width)
     * [set\_enabled](#wizard_tk_bridge.wizard_cell.CellInput.set_enabled)
@@ -88,6 +94,7 @@
   * [focus\_first\_input](#wizard_tk_bridge.gui_style.focus_first_input)
   * [\_first\_input](#wizard_tk_bridge.gui_style._first_input)
   * [\_is\_input](#wizard_tk_bridge.gui_style._is_input)
+  * [bind\_typing](#wizard_tk_bridge.gui_style.bind_typing)
   * [bind\_submit](#wizard_tk_bridge.gui_style.bind_submit)
 * [wizard\_tk\_bridge.wizard\_pick\_row](#wizard_tk_bridge.wizard_pick_row)
   * [TypedInput](#wizard_tk_bridge.wizard_pick_row.TypedInput)
@@ -95,13 +102,16 @@
     * [text](#wizard_tk_bridge.wizard_pick_row.TypedInput.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.TypedInput.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.TypedInput.set_enabled)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.TypedInput.tidy)
   * [HintEntry](#wizard_tk_bridge.wizard_pick_row.HintEntry)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_pick_row.HintEntry.__init__)
     * [text](#wizard_tk_bridge.wizard_pick_row.HintEntry.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.HintEntry.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.HintEntry.set_enabled)
     * [\_show\_hint](#wizard_tk_bridge.wizard_pick_row.HintEntry._show_hint)
+    * [\_replace](#wizard_tk_bridge.wizard_pick_row.HintEntry._replace)
     * [\_focus\_in](#wizard_tk_bridge.wizard_pick_row.HintEntry._focus_in)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.HintEntry.tidy)
     * [\_focus\_out](#wizard_tk_bridge.wizard_pick_row.HintEntry._focus_out)
   * [PickRow](#wizard_tk_bridge.wizard_pick_row.PickRow)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_pick_row.PickRow.__init__)
@@ -109,11 +119,12 @@
     * [text](#wizard_tk_bridge.wizard_pick_row.PickRow.text)
     * [set\_text](#wizard_tk_bridge.wizard_pick_row.PickRow.set_text)
     * [set\_enabled](#wizard_tk_bridge.wizard_pick_row.PickRow.set_enabled)
+    * [tidy](#wizard_tk_bridge.wizard_pick_row.PickRow.tidy)
     * [\_changed](#wizard_tk_bridge.wizard_pick_row.PickRow._changed)
     * [\_open\_calendar](#wizard_tk_bridge.wizard_pick_row.PickRow._open_calendar)
     * [\_picked](#wizard_tk_bridge.wizard_pick_row.PickRow._picked)
 * [wizard\_tk\_bridge.wizard\_calendar](#wizard_tk_bridge.wizard_calendar)
-  * [\_held\_grab](#wizard_tk_bridge.wizard_calendar._held_grab)
+  * [\_grab\_holder](#wizard_tk_bridge.wizard_calendar._grab_holder)
   * [\_restore\_grab](#wizard_tk_bridge.wizard_calendar._restore_grab)
   * [CalendarPicker](#wizard_tk_bridge.wizard_calendar.CalendarPicker)
     * [\_\_init\_\_](#wizard_tk_bridge.wizard_calendar.CalendarPicker.__init__)
@@ -377,10 +388,12 @@ Return the Tk patch level of widget, or of a temporary root.
 def _numbers(version: str) -> tuple[int, ...]
 ```
 
-Return the numbers of a version, so that '9.0b3' gives (9, 0, 3).
+Return the numbers of a version, so that '9.0b3' gives (9, 0, -1, 3).
 
-A beta release of 9.0 thus compares as older than 9.0.5, as it is,
-and a version with no numbers at all as older than any other.
+The alpha and beta letters count as -2 and -1, so every alpha or beta
+release of 9.0 compares as older than the release 9.0.0, as it is,
+and an alpha as older than a beta. A version with no numbers at all
+compares as older than any other.
 
 <a id="wizard_tk_bridge.tk_version._old_tk_message"></a>
 
@@ -638,7 +651,19 @@ When a function expects a TextIO object for output, you can pass in
 a NoTextIO object and no output will be produced.
 The difference compared to using StringIO to suppress output is that
 the NoTextIO does not store any data, so no matter how much is
-written to it, you do not risk running out of memory.
+written to it, you do not risk running out of memory. Like a
+StringIO it accepts only str, and raises TypeError for anything else.
+
+<a id="wizard_tk_bridge._no_text_io.NoTextIO.__init__"></a>
+
+#### \_\_init\_\_
+
+```python
+def __init__(initial_value: Optional[str] = '',
+             newline: Optional[str] = '\n') -> None
+```
+
+Create the NoTextIO object, not storing initial_value either.
 
 <a id="wizard_tk_bridge._no_text_io.NoTextIO.write"></a>
 
@@ -651,7 +676,7 @@ def write(s: str) -> int
 
 Write a string to the NoTextIO object.
 
-This method does nothing and returns length of the string.
+This method stores nothing and returns length of the string.
 
 <a id="wizard_tk_bridge._no_text_io.NoTextIO.writelines"></a>
 
@@ -664,7 +689,7 @@ def writelines(lines: Iterable[str]) -> None
 
 Write a list of strings to the NoTextIO object.
 
-This method does nothing and returns None.
+This method stores nothing and returns None.
 
 <a id="wizard_tk_bridge._no_text_io.NoTextIO.flush"></a>
 
@@ -887,6 +912,29 @@ def show() -> None
 
 Show the help bubble just below the anchor widget.
 
+<a id="wizard_tk_bridge.wizard_cell.HelpTooltip._left"></a>
+
+#### \_left
+
+```python
+def _left(event: 'tk.Event[tk.Misc]') -> None
+```
+
+Hide the bubble unless the pointer is still on a bound widget.
+
+A frame holding an entry and a button is left when the pointer
+moves onto one of them, while the pointer is still inside it.
+
+<a id="wizard_tk_bridge.wizard_cell.HelpTooltip._covers"></a>
+
+#### \_covers
+
+```python
+def _covers(widget: tk.Misc) -> bool
+```
+
+Return whether widget is a bound widget or inside one.
+
 <a id="wizard_tk_bridge.wizard_cell.HelpTooltip.hide"></a>
 
 #### hide
@@ -980,7 +1028,43 @@ def write(value: PrefillValueType) -> None
 Write a prefill value into the input, even when it is disabled.
 
 The value has been checked against the cell type, see
-wizard_ui_bridge.form_helpers.prefill_value().
+wizard_ui_bridge.form_helpers.prefill_value(). A text input
+already showing the value, in any way of writing it such as
+'2.50' for 2.5, keeps its text.
+
+<a id="wizard_tk_bridge.wizard_cell.CellInput._shows"></a>
+
+#### \_shows
+
+```python
+def _shows(value: PrefillValueType) -> bool
+```
+
+Return whether a text input shows text that reads as value.
+
+An empty text reads as the default, but shows no value.
+
+<a id="wizard_tk_bridge.wizard_cell.CellInput._text"></a>
+
+#### \_text
+
+```python
+def _text() -> Optional[str]
+```
+
+Return the text of a text-like input, or None for the others.
+
+<a id="wizard_tk_bridge.wizard_cell.CellInput.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite a typed input's text into its preferred way, if needed.
+
+Only a typed input has a text to tidy, see HintEntry.tidy().
 
 <a id="wizard_tk_bridge.wizard_cell.CellInput.main_widget"></a>
 
@@ -1341,7 +1425,8 @@ field and a thin border so it stands out. :func:`choice_combo` builds a
 styled read-only drop-down that a nullable choice can empty again.
 :func:`focus_first_input` puts the keyboard focus on the first editable
 widget of a window, so the user can start typing as soon as the window
-opens. :func:`bind_submit` lets Return in an input confirm the prompt.
+opens. :func:`bind_submit` lets Return in an input confirm the prompt,
+and :func:`bind_typing` reports the keys that change an entry's text.
 
 <a id="wizard_tk_bridge.gui_style.style_input"></a>
 
@@ -1412,7 +1497,26 @@ Return the first editable input under parent, in child order.
 def _is_input(widget: tk.Misc) -> bool
 ```
 
-Return whether the widget is an editable input to fill in.
+Return whether the widget is an enabled input of any kind.
+
+An entry, list, text box, check box and drop-down are all inputs, so
+the focus goes to the first field of a form whatever its kind.
+
+<a id="wizard_tk_bridge.gui_style.bind_typing"></a>
+
+#### bind\_typing
+
+```python
+def bind_typing(entry: tk.Entry, change: Callable[[], None]) -> None
+```
+
+Call change after a key the user types has changed entry's text.
+
+The text is compared when a key is pressed and when it is released,
+so a key that edits nothing, such as an arrow, Shift or Tab, is not
+a change. Nor is the release of a key pressed in another widget,
+such as the Tab that moved the focus here or the Return that opened
+this prompt, since no press was seen here.
 
 <a id="wizard_tk_bridge.gui_style.bind_submit"></a>
 
@@ -1500,6 +1604,16 @@ def set_enabled(enabled: bool) -> None
 
 Enable or disable the input for user editing.
 
+<a id="wizard_tk_bridge.wizard_pick_row.TypedInput.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite the text into its preferred way, as on leaving it.
+
 <a id="wizard_tk_bridge.wizard_pick_row.HintEntry"></a>
 
 ## HintEntry Objects
@@ -1569,6 +1683,19 @@ def _show_hint() -> None
 
 Show the greyed placeholder hint in the empty entry.
 
+<a id="wizard_tk_bridge.wizard_pick_row.HintEntry._replace"></a>
+
+#### \_replace
+
+```python
+def _replace(text: str, color: str) -> None
+```
+
+Show text in a color, enabling the entry briefly if disabled.
+
+A disabled entry ignores edits, so without this an entry disabled
+while the user is in it would lose its hint when left.
+
 <a id="wizard_tk_bridge.wizard_pick_row.HintEntry._focus_in"></a>
 
 #### \_focus\_in
@@ -1578,6 +1705,20 @@ def _focus_in() -> None
 ```
 
 Clear the greyed hint when the entry gains focus.
+
+<a id="wizard_tk_bridge.wizard_pick_row.HintEntry.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Rewrite the entered text with the tidy function, if it changes.
+
+Called when the user leaves the entry, and when the form or
+matrix is submitted, which leaves it too; a rewritten text is
+reported through on_change. Empty text is left alone.
 
 <a id="wizard_tk_bridge.wizard_pick_row.HintEntry._focus_out"></a>
 
@@ -1651,6 +1792,16 @@ def set_enabled(enabled: bool) -> None
 
 Enable or disable both the entry and the Pick button.
 
+<a id="wizard_tk_bridge.wizard_pick_row.PickRow.tidy"></a>
+
+#### tidy
+
+```python
+def tidy() -> None
+```
+
+Do nothing: a date or date-time is never rewritten.
+
 <a id="wizard_tk_bridge.wizard_pick_row.PickRow._changed"></a>
 
 #### \_changed
@@ -1660,6 +1811,9 @@ def _changed() -> None
 ```
 
 React to typing, opening the calendar on the pick token.
+
+The token replaces what the entry held, so clearing it is a
+change too, reported before the calendar opens.
 
 <a id="wizard_tk_bridge.wizard_pick_row.PickRow._open_calendar"></a>
 
@@ -1703,29 +1857,31 @@ the calendar is open.
 A modal wizard host holds its own grab, which would otherwise starve this
 separate window of pointer and keyboard events. The calendar therefore
 takes the grab (and the keyboard focus) while it is open, and hands it
-back to the host window when it closes -- but only when that host held a
-grab in the first place, so opening a calendar over a non-modal, embedded
-wizard never makes it modal.
+back to the window that held it when it closes -- but only when a window
+held a grab in the first place, so opening a calendar over a non-modal,
+embedded wizard never makes it modal, also when an application window
+around it holds the grab. The close-window key closes the calendar as
+Cancel does, see close_binding.
 
-<a id="wizard_tk_bridge.wizard_calendar._held_grab"></a>
+<a id="wizard_tk_bridge.wizard_calendar._grab_holder"></a>
 
-#### \_held\_grab
+#### \_grab\_holder
 
 ```python
-def _held_grab(widget: tk.Misc) -> bool
+def _grab_holder(widget: tk.Misc) -> Optional[tk.Misc]
 ```
 
-Return whether widget's own window currently holds the app grab.
+Return the window holding the grab of widget's application, if any.
 
 <a id="wizard_tk_bridge.wizard_calendar._restore_grab"></a>
 
 #### \_restore\_grab
 
 ```python
-def _restore_grab(widget: Optional[tk.Misc]) -> None
+def _restore_grab(holder: Optional[tk.Misc]) -> None
 ```
 
-Give the modal grab back to the widget's window, if it survives.
+Give the grab back to the window that held it, if it survives.
 
 <a id="wizard_tk_bridge.wizard_calendar.CalendarPicker"></a>
 
@@ -1852,7 +2008,8 @@ On macOS the Tk toolkit does not close a window when the user presses
 Cmd-W, so every secondary window binds that key here. Cmd-W is bound on
 macOS only: elsewhere Tk reads Command as the Mod1 modifier, which is
 Alt on X11 and may stand for NumLock on Windows. Ctrl-W is bound on
-Windows, its customary close-window shortcut. The bound action
+Windows, its customary close-window shortcut. The key works with Caps
+Lock on too, when Tk reads it as a capital W. The bound action
 defaults to destroying the window but may be the window's own cancel or
 abort handler, so the key behaves exactly like the window close button.
 
@@ -2024,10 +2181,13 @@ def submit() -> None
 
 Validate the whole form and submit its answers when valid.
 
-The validator runs first, so the rows it disables are not
-checked. Every enabled field must then pass its own check, and
-the first that does not gets the keyboard focus. Last the
-validator must accept the form.
+Submitting leaves the focused field, so every input is tidied
+first, see CellInput.tidy(); a tidy when the focus then moves
+changes nothing, so it cannot replace the message shown. The
+validator runs next, so the rows it disables are not checked.
+Every enabled field must then pass its own check, and the first
+that does not gets the keyboard focus. Last the validator must
+accept the form.
 
 <a id="wizard_tk_bridge.wizard_form.FormEditor._changed"></a>
 
@@ -2676,7 +2836,10 @@ def submit() -> None
 
 Validate the whole matrix and submit its answers when valid.
 
-The partial validator runs first, so the cells it disables are not
+Submitting leaves the focused cell, so every input is tidied
+first, see CellInput.tidy(); a tidy when the focus then moves
+changes nothing, so it cannot replace the message shown. The
+partial validator runs next, so the cells it disables are not
 checked. Every enabled cell must then pass its own check, and the
 first that does not gets the keyboard focus. Last the validator
 must accept the matrix.
@@ -3288,6 +3451,9 @@ def _begin(question: str, re_ask: Optional[str]) -> None
 
 Clear the content area and show the question and any reason.
 
+An abort the user asked for while no prompt was waiting, such as
+by closing the window, is kept, so it aborts this prompt.
+
 <a id="wizard_tk_bridge.wizard_window.WizardWindow._add_label"></a>
 
 #### \_add\_label
@@ -3350,6 +3516,9 @@ def _wait() -> object
 ```
 
 Focus the first input, then wait for an answer or navigation.
+
+A navigation request is raised once, and an abort kept from
+before the prompt is raised without waiting.
 
 <a id="wizard_tk_bridge.wizard_window.WizardWindow._finish"></a>
 

@@ -8,8 +8,9 @@ import tkinter as tk
 from datetime import date
 from typing import Callable, Optional
 import pytest
-from wizard_ui_bridge import AskDateField
+from wizard_ui_bridge import AskDateField, AskDateTimeField
 import wizard_tk_bridge.wizard_pick_row as pick_row
+from wizard_tk_bridge.wizard_calendar import CalendarPicker
 from wizard_tk_bridge.wizard_pick_row import HintEntry, PickRow
 from .gui_test_helpers import gui_root
 
@@ -146,6 +147,92 @@ def test_hint_real_tidy() -> None:
         assert changes == [1]
 
 
+def test_hint_disabled_left() -> None:
+    """Test an entry disabled while focused still shows its hint when left.
+
+    A disabled entry ignores edits, so restoring the hint must enable it
+    briefly, and the hint stays when the entry is enabled again.
+    """
+    with gui_root() as root:
+        entry = HintEntry(root, 'a number', '', _noop)
+        # pylint: disable-next=protected-access
+        entry._focus_in()
+        entry.set_enabled(False)
+        # pylint: disable-next=protected-access
+        entry._focus_out()
+        entry.set_enabled(True)
+        assert entry.entry.get() == 'a number'
+        assert str(entry.entry.cget('fg')) == pick_row.HINT_FG
+        assert entry.text() == ''
+
+
+def test_hint_disabled_focus() -> None:
+    """Test focusing a disabled entry clears its hint all the same."""
+    with gui_root() as root:
+        entry = HintEntry(root, 'a number', '', _noop)
+        entry.set_enabled(False)
+        # pylint: disable-next=protected-access
+        entry._focus_in()
+        assert entry.entry.get() == ''
+        assert str(entry.entry.cget('state')) == 'disabled'
+
+
+def test_hint_tidy_call() -> None:
+    """Test tidy rewrites text without the entry being left, just once."""
+    with gui_root() as root:
+        entry, changes = _tidy_entry(root, 'abc')
+        entry.tidy()
+        entry.tidy()
+        assert entry.text() == 'ABC'
+        assert changes == [1]
+
+
+def test_hint_tidy_hint() -> None:
+    """Test tidy leaves an entry showing its hint alone."""
+    with gui_root() as root:
+        entry, changes = _tidy_entry(root, '')
+        entry.tidy()
+        assert entry.entry.get() == 'a duration'
+        assert not changes
+
+
+@pytest.mark.focus_sensitive
+def test_pick_row_real_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the pick token, a real calendar and real focus changes.
+
+    The token typed into the focused entry empties it, reports the change
+    and opens the calendar, which takes the focus while the entry shows
+    its hint. After Cancel the focus comes back to the entry, which then
+    shows no hint, ready for typing. The character is inserted between a
+    real press and release, since a synthetic key press does not insert
+    its character on every platform.
+    """
+    pickers: list[CalendarPicker] = []
+    monkeypatch.setattr(pick_row, 'CalendarPicker',
+                        lambda *args: pickers.append(CalendarPicker(*args)))
+    with gui_root() as root:
+        root.deiconify()
+        row, changes = _row(root)
+        assert isinstance(row.frame.master, tk.Frame)
+        row.frame.master.pack()
+        row.frame.pack()
+        root.update()
+        row.entry.focus_force()
+        root.update()
+        row.entry.event_generate('<KeyPress>', keysym='Shift_L', when='now')
+        row.entry.insert('end', '?')
+        row.entry.event_generate('<KeyRelease>', keysym='Shift_L', when='now')
+        root.update()
+        assert changes == [1] and len(pickers) == 1
+        assert row.entry.get() == 'a date as YYYY-MM-DD'
+        # pylint: disable-next=protected-access
+        pickers[0]._cancel()
+        root.update()
+        row.entry.focus_force()
+        root.update()
+        assert row.entry.get() == '' and row.text() == ''
+
+
 def test_hint_set_disabled() -> None:
     """Test set_text writes into a disabled entry and keeps it disabled."""
     with gui_root() as root:
@@ -184,6 +271,74 @@ def test_pick_row_question(monkeypatch: pytest.MonkeyPatch) -> None:
         row._changed()
         assert len(opened) == 1
         assert row.text() == ''
+
+
+def test_pick_row_token_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the calendar taking focus after the pick token keeps the hint.
+
+    Typing the token shows the greyed hint in the still focused entry,
+    and clearing the token is a change; the opened calendar then takes
+    the focus, and leaving the entry while the hint shows must neither
+    tidy it nor report another change.
+    """
+    with gui_root() as root:
+        _fake_calendars(monkeypatch)
+        row, changes = _row(root)
+        row.set_text('?')
+        # pylint: disable-next=protected-access
+        row._changed()
+        # pylint: disable-next=protected-access
+        row._input._focus_out()
+        assert row.text() == ''
+        assert row.entry.get() == 'a date as YYYY-MM-DD'
+        assert str(row.entry.cget('fg')) == pick_row.HINT_FG
+        assert changes == [1]
+
+
+def test_token_replaces(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the pick token typed over text reports the emptied entry.
+
+    The text it replaced is gone, so the validator and status line must
+    learn of the change, also when the calendar is then cancelled.
+    """
+    with gui_root() as root:
+        opened = _fake_calendars(monkeypatch)
+        row, changes = _row(root)
+        row.set_text('abc')
+        row.set_text('?')
+        # pylint: disable-next=protected-access
+        row._changed()
+        assert changes == [1] and row.text() == ''
+        opened[0](None)
+        assert changes == [1] and row.text() == ''
+
+
+def test_pick_row_tidy() -> None:
+    """Test a date is never rewritten by tidy."""
+    with gui_root() as root:
+        row, changes = _row(root)
+        row.set_text('2026-7-4')
+        row.tidy()
+        assert row.text() == '2026-7-4' and not changes
+
+
+@pytest.mark.parametrize('typed, shown', [
+    ('2026-07-24 09:15', '2026-08-01 09:15:00'),
+    ('2026-07-24 09:15+02:00', '2026-08-01 09:15:00+02:00'),
+    ('', '2026-08-01 00:00:00')])
+def test_pick_row_datetime(monkeypatch: pytest.MonkeyPatch, typed: str,
+                           shown: str) -> None:
+    """Test a day picked for a date-time keeps the typed time and zone."""
+    with gui_root() as root:
+        opened = _fake_calendars(monkeypatch)
+        changes: list[int] = []
+        row = PickRow(tk.Frame(root), AskDateTimeField('At', None),
+                      'a date and time', typed, lambda: changes.append(1))
+        # pylint: disable-next=protected-access
+        row._open_calendar()
+        opened[0](date(2026, 8, 1))
+        assert row.text() == shown
+        assert changes == [1]
 
 
 def test_pick_row_notifies(monkeypatch: pytest.MonkeyPatch) -> None:

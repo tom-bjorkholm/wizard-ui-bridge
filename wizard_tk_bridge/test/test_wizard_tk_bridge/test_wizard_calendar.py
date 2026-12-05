@@ -14,7 +14,7 @@ from typing import Optional
 import pytest
 from wizard_tk_bridge import wizard_calendar
 from wizard_tk_bridge.wizard_calendar import CalendarPicker, _restore_grab
-from .gui_test_helpers import gui_root
+from .gui_test_helpers import CloseSpy, gui_root
 
 
 def _picker(parent: tk.Misc, seed: date, lo: Optional[date] = None,
@@ -72,8 +72,9 @@ def test_restore_grab_error(monkeypatch: pytest.MonkeyPatch) -> None:
         def _boom() -> None:
             """Fail the grab as Tk does when the window cannot hold it."""
             raise tk.TclError('cannot grab')
-        monkeypatch.setattr(root, 'grab_set', _boom)
-        _restore_grab(tk.Frame(root))
+        holder = tk.Frame(root)
+        monkeypatch.setattr(holder, 'grab_set', _boom)
+        _restore_grab(holder)
 
 
 def test_grab_window_gone() -> None:
@@ -139,24 +140,26 @@ def test_grab_real() -> None:
         assert root.grab_current() is root  # type: ignore[no-untyped-call]
 
 
-def test_restore_grab_given(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Test closing hands the grab back when the host held one.
+@pytest.mark.parametrize('other', [False, True])
+def test_restore_grab_given(monkeypatch: pytest.MonkeyPatch,
+                            other: bool) -> None:
+    """Test closing hands the grab back to the window that held it.
 
-    A grab needs a window on the screen, which the manual focus-sensitive
-    run provides; here the host's grab and the hand-back are recorded
-    instead, so the same rule is checked without a shown window.
+    That is the wizard host's window, or another application window, such
+    as a dialog around a non-modal wizard, which gets its grab back
+    instead of the wizard becoming modal. A grab needs a window on the
+    screen, which the manual focus-sensitive run provides; here the
+    holder and the hand-back are recorded instead.
     """
     restored: list[Optional[tk.Misc]] = []
-    monkeypatch.setattr(wizard_calendar, '_held_grab', lambda _widget: True)
     monkeypatch.setattr(wizard_calendar, '_restore_grab', restored.append)
     with gui_root() as root:
-        area = tk.Frame(root)
-        picker, _ = _picker(area, date(2026, 7, 24))
-        # pylint: disable-next=protected-access
-        assert picker._restore is True
+        holder = tk.Toplevel(root) if other else root
+        monkeypatch.setattr(tk.Misc, 'grab_current', lambda _self: holder)
+        picker, _ = _picker(tk.Frame(root), date(2026, 7, 24))
         # pylint: disable-next=protected-access
         picker._cancel()
-        assert restored == [area]
+        assert restored == [holder]
 
 
 def test_no_restore_no_grab() -> None:
@@ -168,10 +171,23 @@ def test_no_restore_no_grab() -> None:
     with gui_root() as root:
         picker, _ = _picker(root, date(2026, 7, 24))
         # pylint: disable-next=protected-access
-        assert picker._restore is False
+        assert picker._holder is None
         # pylint: disable-next=protected-access
         picker._cancel()
         assert root.grab_current() is None  # type: ignore[no-untyped-call]
+
+
+def test_picker_binds_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test the close-window key closes the calendar as Cancel does."""
+    spy = CloseSpy()
+    monkeypatch.setattr(wizard_calendar, 'bind_close', spy)
+    with gui_root() as root:
+        picker, picked = _picker(root, date(2026, 7, 24))
+        # pylint: disable-next=protected-access
+        assert spy.calls == [(picker._win, picker._cancel)]
+        # pylint: disable-next=protected-access
+        picker._cancel()
+        assert picked == [None]
 
 
 def test_picker_navigate() -> None:

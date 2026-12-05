@@ -179,6 +179,94 @@ def test_var_check() -> None:
     assert 'no good' in err
 
 
+def _reject_bad(table: list[list[Optional[str]]],
+                position: tuple[int, int]) -> tuple[bool, str]:
+    """Reject the cell text 'bad', accepting anything else."""
+    value = table[position[0]][position[1]]
+    return (False, 'no good') if value == 'bad' else (True, '')
+
+
+def test_var_check_back() -> None:
+    """A rejected value is not kept when the user steps back instead."""
+    cols = (TableColumn('A'),)
+    result, _, err = _run_var(['1', 'bad', ':b', ''], cols,
+                              [[TableCell('ok')]], partial_check=_reject_bad)
+    assert result == [['ok']]
+    assert 'no good' in err
+
+
+def test_fixed_check_back() -> None:
+    """In a fixed table a rejected value is gone after stepping back.
+
+    The cell is asked again with its last accepted value as the current
+    one, which keeping it returns.
+    """
+    cols = (TableColumn('A'), TableColumn('B'))
+    cells = [[TableCell('a'), TableCell('q')]]
+    out = StringIO()
+    bridge = WizardUiBridgeConsole(out, StringIO('X\nbad\n:b\n\n\n'),
+                                   StringIO())
+    result = bridge.ask_table(cols, cells, 'Q:', partial_check=_reject_bad)
+    assert result == [['X', 'q']]
+    assert out.getvalue().count('B [q]') == 3
+
+
+_RO_CHOICE = (TableColumn('Name', read_only=True), TableColumn('Pick'))
+
+
+def _choice_rows() -> list[list[TableCell]]:
+    """Return two rows whose choice cells differ, so added rows hold none."""
+    return [[TableCell('a'), TableCell('x', choices=('x', 'y'))],
+            [TableCell('b'), TableCell('y', choices=('x', 'y'))]]
+
+
+def test_var_unchosen() -> None:
+    """A choice cell that is not nullable must be chosen to accept.
+
+    An empty one is refused even when the user never edited its row.
+    """
+    cells = [[TableCell('a'), TableCell(None, choices=('x', 'y'))]]
+    result, _, err = _run_var(['', '1', '2', ''], list(_RO_CHOICE), cells)
+    assert result == [['a', 'y']]
+    assert 'Row 1: please choose a Pick.' in err
+
+
+def test_var_added_unchosen() -> None:
+    """A row added and stepped out of at once cannot be accepted empty."""
+    result, _, err = _run_var([':+', ':b', '', ':- 3', ''], list(_RO_CHOICE),
+                              _choice_rows())
+    assert result == [['a', 'x'], ['b', 'y']]
+    assert 'Row 3: please choose a Pick.' in err
+
+
+def test_var_added_filled() -> None:
+    """An added row filled in is accepted with every value it was given."""
+    result, _, _ = _run_var([':+', 'c', '1', ''], list(_RO_CHOICE),
+                            _choice_rows())
+    assert result == [['a', 'x'], ['b', 'y'], ['c', 'x']]
+
+
+@pytest.mark.parametrize('nullable, expected', [(False, ''), (True, None)])
+def test_var_empty_text(nullable: bool, expected: Optional[str]) -> None:
+    """An empty free-text cell is an empty string unless it is nullable.
+
+    That is so also for a cell the user never edited, as in a fixed table.
+    """
+    cols = (TableColumn('A'), TableColumn('B'))
+    cells = [[TableCell('a'), TableCell(None, nullable=nullable)]]
+    result, _, _ = _run_var([''], cols, cells)
+    assert result == [['a', expected]]
+
+
+def test_var_added_label() -> None:
+    """An added row's cells are named by what the user entered in it."""
+    cols = (TableColumn('P', read_only=True), TableColumn('V'))
+    cells = [[TableCell(value='p1'), TableCell(value='x')]]
+    _, out, _ = _run_var([':+', 'PZ', 'VZ', ''], cols, cells)
+    assert 'PZ - V [x]' in out
+    assert 'p1 - V' not in out
+
+
 def test_var_back_menu() -> None:
     """Back from a row's first cell returns to the menu, not out."""
     cols = (TableColumn('A'),)

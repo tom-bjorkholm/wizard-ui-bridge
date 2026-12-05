@@ -368,8 +368,13 @@ class WizardWindow:
         self._finish([choices[int(index)] for index in picks])
 
     def _begin(self, question: str, re_ask: Optional[str]) -> None:
-        """Clear the content area and show the question and any reason."""
-        self._nav = None
+        """Clear the content area and show the question and any reason.
+
+        An abort the user asked for while no prompt was waiting, such as
+        by closing the window, is kept, so it aborts this prompt.
+        """
+        if self._nav is not WizardAbort:
+            self._nav = None
         self._form = None
         for child in self._content.winfo_children():
             child.destroy()
@@ -415,13 +420,19 @@ class WizardWindow:
                   command=self._cancel).pack(side='left', padx=6)
 
     def _wait(self) -> object:
-        """Focus the first input, then wait for an answer or navigation."""
+        """Focus the first input, then wait for an answer or navigation.
+
+        A navigation request is raised once, and an abort kept from
+        before the prompt is raised without waiting.
+        """
         if self._win is not None:
             self._win.lift()
         focus_first_input(self._content)
-        self._content.wait_variable(self._done)
-        if self._nav is not None:
-            raise self._nav()
+        if self._nav is None:
+            self._content.wait_variable(self._done)
+        nav, self._nav = self._nav, None
+        if nav is not None:
+            raise nav()
         return self._result
 
     def _finish(self, value: object) -> None:

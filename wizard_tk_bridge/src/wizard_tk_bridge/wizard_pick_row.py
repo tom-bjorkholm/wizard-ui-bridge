@@ -22,7 +22,7 @@ from datetime import date
 from typing import Callable, Optional, Protocol
 from wizard_ui_bridge import AskCell
 from wizard_ui_bridge.calendar_helpers import calendar_seed, combined_text
-from wizard_tk_bridge.gui_style import style_input
+from wizard_tk_bridge.gui_style import bind_typing, style_input
 from wizard_tk_bridge.wizard_calendar import CalendarPicker
 
 ENTRY_WIDTH = 34
@@ -47,6 +47,9 @@ class TypedInput(Protocol):
     def set_enabled(self, enabled: bool) -> None:
         """Enable or disable the input for user editing."""
 
+    def tidy(self) -> None:
+        """Rewrite the text into its preferred way, as on leaving it."""
+
 
 class HintEntry:
     """A text entry showing a greyed format hint while it is empty.
@@ -67,14 +70,13 @@ class HintEntry:
         self._placeholder = False
         self.entry = tk.Entry(parent, width=ENTRY_WIDTH)
         style_input(self.entry)
-        if initial != '':
-            self.entry.configure(fg=NORMAL_FG)
-            self.entry.insert(0, initial)
-        else:
+        if initial == '':
             self._show_hint()
+        else:
+            self.set_text(initial)
         self.entry.bind('<FocusIn>', lambda _event: self._focus_in())
         self.entry.bind('<FocusOut>', lambda _event: self._focus_out())
-        self.entry.bind('<KeyRelease>', lambda _event: on_change())
+        bind_typing(self.entry, on_change)
 
     def text(self) -> str:
         """Return the entered text, empty when only the hint shows."""
@@ -84,16 +86,11 @@ class HintEntry:
         """Replace the text, showing the greyed hint when text is empty."""
         if self.text() == text:
             return
-        state = self.entry['state']
-        self.entry['state'] = 'normal'
-        self.entry.delete(0, 'end')
         if text == '':
             self._show_hint()
         else:
             self._placeholder = False
-            self.entry.configure(fg=NORMAL_FG)
-            self.entry.insert(0, text)
-        self.entry['state'] = state
+            self._replace(text, NORMAL_FG)
 
     def set_enabled(self, enabled: bool) -> None:
         """Enable or disable the entry for user editing."""
@@ -102,28 +99,50 @@ class HintEntry:
     def _show_hint(self) -> None:
         """Show the greyed placeholder hint in the empty entry."""
         self._placeholder = True
-        self.entry.configure(fg=HINT_FG)
-        self.entry.insert(0, self._hint)
+        self._replace(self._hint, HINT_FG)
+
+    def _replace(self, text: str, color: str) -> None:
+        """Show text in a color, enabling the entry briefly if disabled.
+
+        A disabled entry ignores edits, so without this an entry disabled
+        while the user is in it would lose its hint when left.
+        """
+        state = self.entry['state']
+        self.entry['state'] = 'normal'
+        self.entry.delete(0, 'end')
+        self.entry.insert(0, text)
+        self.entry.configure(fg=color)
+        self.entry['state'] = state
 
     def _focus_in(self) -> None:
         """Clear the greyed hint when the entry gains focus."""
         if self._placeholder:
             self._placeholder = False
-            self.entry.delete(0, 'end')
-            self.entry.configure(fg=NORMAL_FG)
+            self._replace('', NORMAL_FG)
+
+    def tidy(self) -> None:
+        """Rewrite the entered text with the tidy function, if it changes.
+
+        Called when the user leaves the entry, and when the form or
+        matrix is submitted, which leaves it too; a rewritten text is
+        reported through on_change. Empty text is left alone.
+        """
+        text = self.text()
+        if text == '' or self._tidy is None:
+            return
+        tidied = self._tidy(text)
+        if tidied != text:
+            self.set_text(tidied)
+            self._on_change()
 
     def _focus_out(self) -> None:
         """Restore the greyed hint when left empty, else tidy the text."""
         if self._placeholder:
             return
-        text = self.entry.get()
-        if text == '':
+        if self.entry.get() == '':
             self._show_hint()
             return
-        tidied = text if self._tidy is None else self._tidy(text)
-        if tidied != text:
-            self.set_text(tidied)
-            self._on_change()
+        self.tidy()
 
 
 class PickRow:
@@ -159,10 +178,18 @@ class PickRow:
         self._input.set_enabled(enabled)
         self._button['state'] = 'normal' if enabled else 'disabled'
 
+    def tidy(self) -> None:
+        """Do nothing: a date or date-time is never rewritten."""
+
     def _changed(self) -> None:
-        """React to typing, opening the calendar on the pick token."""
+        """React to typing, opening the calendar on the pick token.
+
+        The token replaces what the entry held, so clearing it is a
+        change too, reported before the calendar opens.
+        """
         if self._input.text() == _PICK_TOKEN:
             self._input.set_text('')
+            self._on_change()
             self._open_calendar()
             return
         self._on_change()

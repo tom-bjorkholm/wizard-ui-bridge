@@ -37,7 +37,7 @@ module.
 import math
 import re
 from datetime import date, datetime, time, timedelta
-from typing import Optional, TypeVar
+from typing import Literal, Optional, TypeVar
 from wizard_ui_bridge.matrix_cell_defs import has_time_zone, \
     value_out_of_range, _OrderedValue, PrefillValueType, AskCell, \
     AskIntCell, AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell, \
@@ -58,8 +58,12 @@ TYPED_CELLS = (AskFloatCell, AskDateCell, AskTimeCell, AskDateTimeCell,
 
 _OrderedT = TypeVar('_OrderedT', bound=_OrderedValue)
 # A time of day of 24:00, the end of a day, with optional zero seconds,
-# not a part of a longer clock or of a time zone offset.
-_DAY_END_RE = re.compile(r'(?<![\d:+-])24:00(?::00(?:\.0+)?)?(?![\d:.])')
+# written with colons or compact, not a part of a longer clock.
+_DAY_END = r'(?:24:00(?::00(?:[.,]0+)?)?|2400(?:00(?:[.,]0+)?)?)(?![\d:.,])'
+# The end of a day as a whole time, optionally led by the ISO 'T'.
+_TIME_END_RE = re.compile(r'(?:^|(?<=^T))' + _DAY_END)
+# The end of a day as the time after the date and its separator.
+_DATETIME_END_RE = re.compile(r'(?<=\d[^\d:+\-.,])' + _DAY_END)
 
 __all__ = ['FLOAT_HINT', 'DATE_HINT', 'TIME_HINT', 'DATETIME_HINT',
            'TYPED_CELLS', 'parse_float', 'parse_date', 'parse_time',
@@ -73,7 +77,13 @@ __all__ = ['FLOAT_HINT', 'DATE_HINT', 'TIME_HINT', 'DATETIME_HINT',
 
 
 def parse_float(text: str) -> Optional[float]:
-    """Return a finite float from text, or None when not a number."""
+    """Return a finite float from text, or None when not a number.
+
+    The text is read as Python's float() reads it: surrounding whitespace,
+    a sign, underscores between digits, the decimal digits of any script,
+    a decimal point with digits on one side only, such as '.5', and an
+    exponent are accepted. An infinity or NaN is not a number here.
+    """
     try:
         value = float(text.strip())
     except ValueError:
@@ -89,13 +99,15 @@ def parse_date(text: str) -> Optional[date]:
         return None
 
 
-def _day_end(text: str) -> tuple[str, bool]:
+def _day_end(pattern: re.Pattern[str], text: str) -> tuple[str, bool]:
     """Return text with a time of 24:00 as 00:00, and whether it was.
 
-    People write 24:00 for the end of a day, which is 00:00 of the next
-    day. Only some Python versions read it, so it is read here.
+    People write 24:00, or compact 2400, for the end of a day, which is
+    00:00 of the next day. Only some Python versions read it, so it is
+    read here, the same way on every version. The pattern finds it in a
+    time or in a date-time.
     """
-    replaced, count = _DAY_END_RE.subn('00:00', text.strip(), count=1)
+    replaced, count = pattern.subn('00:00', text.strip(), count=1)
     return (replaced, count == 1)
 
 
@@ -105,7 +117,7 @@ def parse_time(text: str) -> Optional[time]:
     A time of 24:00 is the same time of day as 00:00.
     """
     try:
-        return time.fromisoformat(_day_end(text)[0])
+        return time.fromisoformat(_day_end(_TIME_END_RE, text)[0])
     except ValueError:
         return None
 
@@ -115,7 +127,7 @@ def parse_datetime(text: str) -> Optional[datetime]:
 
     A time of 24:00 is 00:00 of the next day.
     """
-    clock, day_end = _day_end(text)
+    clock, day_end = _day_end(_DATETIME_END_RE, text)
     try:
         moment = datetime.fromisoformat(clock)
         return moment + timedelta(days=1) if day_end else moment
@@ -142,15 +154,18 @@ def field_hint(field: AskCell) -> str:
     return duration_hint(field.duration_style)
 
 
-def format_value(field: AskCell, value: object) -> str:
+def format_value(field: AskCell, value: object,
+                 rounding: Literal['nearest', 'up', 'down'] = 'nearest'
+                 ) -> str:
     """Return the text a typed value of a field or cell round-trips from.
 
-    A duration is written in the preferred way of the field's style. Any
-    other value, also of a cell that is not typed, is written with str().
+    A duration is written in the preferred way of the field's style,
+    rounded as format_duration() says. Any other value, also of a cell
+    that is not typed, is written with str().
     """
     if isinstance(field, AskDurationCell):
         assert isinstance(value, timedelta)
-        return format_duration(value, field.duration_style)
+        return format_duration(value, field.duration_style, rounding)
     return str(value)
 
 
@@ -171,9 +186,14 @@ def default_text(field: AskCell) -> str:
 
 def ordered_range_error(field: AskCell, minimum: Optional[object],
                         maximum: Optional[object]) -> str:
-    """Return the message shown when a typed value is out of range."""
-    low = None if minimum is None else format_value(field, minimum)
-    high = None if maximum is None else format_value(field, maximum)
+    """Return the message shown when a typed value is out of range.
+
+    A bound is rounded inwards when it is shown rounded, see
+    format_duration(), so the bound as shown can be typed and accepted.
+    """
+    low = None if minimum is None else format_value(field, minimum, 'up')
+    high = None if maximum is None \
+        else format_value(field, maximum, 'down')
     if low is None:
         return f'Please enter a value at most {high}.'
     if high is None:

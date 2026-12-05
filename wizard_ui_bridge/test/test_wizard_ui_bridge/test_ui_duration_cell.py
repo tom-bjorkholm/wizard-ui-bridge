@@ -87,6 +87,9 @@ def test_resolve_style(text: str, value: Optional[timedelta],
                      max_value=timedelta(hours=1)), '5 h', '5 h'),
     (AskDurationCell(None, duration_style=_WORK, nullable=True), '', ''),
     (AskDurationCell(None), '30:00:00', '30:00:00'),
+    (AskDurationCell(None, duration_style=_WORK), '  5.5 h  ', '05:30:00'),
+    (AskDurationCell(None, duration_style=_WORK,
+                     default=timedelta(hours=1)), '   ', '   '),
     (AskFloatCell(None), '1.50', '1.50')])
 def test_tidy_text(cell: AskCell, text: str, expected: str) -> None:
     """Only a valid duration in a rewritten format is tidied.
@@ -96,6 +99,32 @@ def test_tidy_text(cell: AskCell, text: str, expected: str) -> None:
     style rewrites nothing, and other cells are never tidied.
     """
     assert tidy_text(cell, text) == expected
+
+
+_IN_HOURS = DurationStyle(preferred=_F.HOURS)
+
+
+@pytest.mark.parametrize('low, high, message, bounds', [
+    (timedelta(minutes=20), None, 'Please enter a value at least 0.333334 h.',
+     ['0.333334 h']),
+    (None, timedelta(minutes=40), 'Please enter a value at most 0.666666 h.',
+     ['0.666666 h']),
+    (timedelta(minutes=20), timedelta(minutes=40),
+     'Please enter a value between 0.333334 h and 0.666666 h.',
+     ['0.333334 h', '0.666666 h'])])
+def test_range_bound_typable(low: Optional[timedelta],
+                             high: Optional[timedelta], message: str,
+                             bounds: list[str]) -> None:
+    """A rounded bound in a range error can itself be typed and accepted.
+
+    Shown in hours, a bound that is no whole number of millionths of an
+    hour is rounded inwards, a minimum up and a maximum down.
+    """
+    cell = AskDurationCell(None, duration_style=_IN_HOURS, min_value=low,
+                           max_value=high)
+    assert resolve_typed(cell, '0.1 h' if low else '1 h') == (None, message)
+    for bound in bounds:
+        assert typed_error(cell, bound) is None
 
 
 def test_fake_field_style() -> None:

@@ -13,13 +13,14 @@ typed fields.
 # pylint: disable=protected-access
 
 import asyncio
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Optional, Sequence
+import pytest
 from textual.widgets import Button, Input, Static
 
 from wizard_ui_bridge import AskField, AskFloatField, AskDateField, \
-    AskTimeField, AskDateTimeField, AskDurationField, AnswerField, \
-    PartFormValidationResult, PrefillValues, WizardUiBridgeTextual
+    AskTextField, AskTimeField, AskDateTimeField, AskDurationField, \
+    AnswerField, PartFormValidationResult, PrefillValues, WizardUiBridgeTextual
 from wizard_ui_bridge.textual_bridge import _FormApp
 from wizard_ui_bridge._calendar import _CalendarScreen
 from .ui_textual_support import drive, _submitted, focused_day, \
@@ -88,6 +89,57 @@ def test_datetime_keeps_time() -> None:
     app = _FormApp('H', [field], [], None)
     driven = drive(app, ['#pick_0', '#day_20', '#submit'], pause=True)
     assert _submitted(driven)[0].value == datetime(2024, 3, 20, 14, 30)
+
+
+def test_datetime_keeps_zone() -> None:
+    """Picking a date keeps the time zone of a date-time field's text."""
+    zone = timezone(timedelta(hours=2))
+    field = AskDateTimeField('W', None,
+                             default=datetime(2024, 3, 10, 14, 30,
+                                              tzinfo=zone))
+    app = _FormApp('H', [field], [], None)
+    driven = drive(app, ['#pick_0', '#day_20', '#submit'], pause=True)
+    assert _submitted(driven)[0].value == \
+        datetime(2024, 3, 20, 14, 30, tzinfo=zone)
+
+
+def test_pick_aware_empty() -> None:
+    """A day picked into an empty aware date-time gets its zone.
+
+    The picked midnight then passes the field's own check.
+    """
+    field = AskDateTimeField('W', None, nullable=True,
+                             min_value=datetime(2020, 1, 1,
+                                                tzinfo=timezone.utc))
+    app = _FormApp('H', [field], [], None)
+    driven = drive(app, ['#pick_0', '#day_20', '#submit'], pause=True)
+    today = date.today()
+    assert _submitted(driven)[0].value == \
+        datetime(today.year, today.month, 20, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize('prefill, shown', [(2.5, '2.50'), (3.0, '3.0')])
+def test_prefill_equal_kept(prefill: float, shown: str) -> None:
+    """A prefill equal to the value shown keeps the text as written."""
+    fields: list[AskField] = [AskTextField('A', None),
+                              AskFloatField('R', None)]
+
+    def rule(answers: Sequence[AnswerField],
+             changed: Optional[int]) -> PartFormValidationResult:
+        _ = answers
+        prefill_values: PrefillValues = ((1, prefill),) if changed == 0 \
+            else ()
+        return PartFormValidationResult(True, '', (), prefill_values)
+    app = _FormApp('H', fields, [], rule)
+
+    async def scenario() -> str:
+        async with app.run_test() as pilot:
+            app.query_one('#field_1', Input).value = '2.50'
+            await pilot.pause()
+            app.query_one('#field_0', Input).value = 'x'
+            await pilot.pause()
+            return app.query_one('#field_1', Input).value
+    assert asyncio.run(scenario()) == shown
 
 
 def test_magic_token_opens() -> None:
@@ -168,6 +220,30 @@ def test_calendar_arrow_pick() -> None:
     driven = drive(app, ['#pick_0', 'right', 'down', 'enter', '#submit'],
                    pause=True)
     assert _submitted(driven)[0].value == date(2024, 3, 18)
+
+
+def test_arrow_after_nav() -> None:
+    """After stepping to another month an arrow key focuses its days.
+
+    No day has the focus then, so the first arrow key focuses the seed
+    day of the shown month, and the next moves from there.
+    """
+    field = AskDateField('Day', None, default=date(2024, 3, 10))
+    app = _FormApp('H', [field], [], None)
+
+    async def scenario() -> list[Optional[str]]:
+        async with app.run_test() as pilot:
+            await pilot.click('#pick_0')
+            await pilot.pause()
+            focus = []
+            await pilot.click('#next_month')
+            for key in ('right', 'right'):
+                await pilot.press(key)
+                await pilot.pause()
+                focused = pilot.app.screen.focused
+                focus.append(None if focused is None else focused.id)
+            return focus
+    assert asyncio.run(scenario()) == ['day_10', 'day_11']
 
 
 def test_calendar_arrow_stops() -> None:

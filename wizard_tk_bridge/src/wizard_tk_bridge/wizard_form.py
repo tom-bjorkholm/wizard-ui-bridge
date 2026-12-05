@@ -115,11 +115,16 @@ class FormEditor:
     def submit(self) -> None:
         """Validate the whole form and submit its answers when valid.
 
-        The validator runs first, so the rows it disables are not
-        checked. Every enabled field must then pass its own check, and
-        the first that does not gets the keyboard focus. Last the
-        validator must accept the form.
+        Submitting leaves the focused field, so every input is tidied
+        first, see CellInput.tidy(); a tidy when the focus then moves
+        changes nothing, so it cannot replace the message shown. The
+        validator runs next, so the rows it disables are not checked.
+        Every enabled field must then pass its own check, and the first
+        that does not gets the keyboard focus. Last the validator must
+        accept the form.
         """
+        for row in self._rows:
+            row.cell_input.tidy()
         problem = self._validate(self._last_changed, live=False)
         invalid = self._first_invalid()
         if invalid is not None:

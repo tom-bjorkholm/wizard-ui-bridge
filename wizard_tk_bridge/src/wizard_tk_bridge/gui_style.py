@@ -8,7 +8,8 @@ field and a thin border so it stands out. :func:`choice_combo` builds a
 styled read-only drop-down that a nullable choice can empty again.
 :func:`focus_first_input` puts the keyboard focus on the first editable
 widget of a window, so the user can start typing as soon as the window
-opens. :func:`bind_submit` lets Return in an input confirm the prompt.
+opens. :func:`bind_submit` lets Return in an input confirm the prompt,
+and :func:`bind_typing` reports the keys that change an entry's text.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -81,10 +82,35 @@ def _first_input(parent: tk.Misc) -> Optional[tk.Misc]:
 
 
 def _is_input(widget: tk.Misc) -> bool:
-    """Return whether the widget is an editable input to fill in."""
-    if not isinstance(widget, (tk.Entry, tk.Listbox, tk.Text)):
+    """Return whether the widget is an enabled input of any kind.
+
+    An entry, list, text box, check box and drop-down are all inputs, so
+    the focus goes to the first field of a form whatever its kind.
+    """
+    if not isinstance(widget, _RETURN_INPUTS + (tk.Text,)):
         return False
     return str(widget.cget('state')) != 'disabled'
+
+
+def bind_typing(entry: tk.Entry, change: Callable[[], None]) -> None:
+    """Call change after a key the user types has changed entry's text.
+
+    The text is compared when a key is pressed and when it is released,
+    so a key that edits nothing, such as an arrow, Shift or Tab, is not
+    a change. Nor is the release of a key pressed in another widget,
+    such as the Tab that moved the focus here or the Return that opened
+    this prompt, since no press was seen here.
+    """
+    before: list[str] = []
+
+    def pressed(_event: 'tk.Event[tk.Entry]') -> None:
+        before[:] = [entry.get()]
+
+    def released(_event: 'tk.Event[tk.Entry]') -> None:
+        if before and before.pop() != entry.get():
+            change()
+    entry.bind('<KeyPress>', pressed, add='+')
+    entry.bind('<KeyRelease>', released, add='+')
 
 
 def bind_submit(widget: tk.Misc, on_ok: Callable[[], None]) -> None:

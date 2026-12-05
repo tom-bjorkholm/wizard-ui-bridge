@@ -172,17 +172,20 @@ class _MatrixApp(_NavApp[AnswerCells]):
     def on_mount(self) -> None:
         """Size the grid, validate it, and focus the first enabled input.
 
-        The validator's message is not shown yet. The inputs record their
-        answers as seen, also after its prefills, so neither the change
-        event Textual posts as it mounts an input nor a first prefill is
-        taken as an edit by the user.
+        The focus goes to the submit button instead when no cell is an
+        enabled input, never to the scroll around the cells, see
+        _FormApp.on_mount(). The validator's message is not shown yet.
+        The inputs record their answers as seen, also after its prefills,
+        so neither the change event Textual posts as it mounts an input
+        nor a first prefill is taken as an edit by the user.
         """
         self.query_one('#matrix_scroll').can_focus = False
         self._set_grid_columns()
         self._validate(None, live=True)
         self._settle(self._positions())
         self._update_resizers()
-        self._focus_first(list(self._positions()))
+        if not self._focus_first(list(self._positions())):
+            self.query_one('#submit', Button).focus()
 
     @on(Input.Changed)
     def _input_changed(self, event: Input.Changed) -> None:
@@ -483,13 +486,17 @@ class _MatrixApp(_NavApp[AnswerCells]):
             cell_input.main.add_class('cell_error')
         self.query_one('#matrix_status', Static).update(message)
 
-    def _focus_first(self, positions: Sequence[CellPosition]) -> None:
-        """Reveal the first enabled input, else the first of the cells."""
+    def _focus_first(self, positions: Sequence[CellPosition]) -> bool:
+        """Reveal the first enabled input, else the first of the cells.
+
+        Returns whether an input got the focus.
+        """
         inputs = [position for position in positions
                   if self._focusable(position)]
         target = next(iter(inputs or positions), None)
         if target is not None:
             self._reveal(target)
+        return bool(inputs)
 
     def _focusable(self, position: CellPosition) -> bool:
         """Return whether a cell is an enabled input."""

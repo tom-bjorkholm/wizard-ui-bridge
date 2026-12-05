@@ -336,6 +336,12 @@ class PartFormValidationResult(NamedTuple):
                           they are irrelevant for the chosen output format.
                           Actually disabling these rows is not strictly
                           necessary, but it is a good user experience to do so.
+                          A disabled row is still submitted with its latest
+                          value, or with None (even when not nullable) or an
+                          earlier value when its input holds no valid value.
+                          That value is kept only to start the row with when
+                          the user returns to it; an application must not use
+                          it as a result of the wizard.
         prefill_values: Values the validator asks the bridge to place into
                         other rows' inputs, as a tuple of (row_index, value)
                         pairs. Each value must match the answer type of the
@@ -356,11 +362,12 @@ class PartFormValidationResult(NamedTuple):
                         row index outside the form, or a value whose type does
                         not match the field, raises an exception, since both
                         are validator bugs. A choice or multi-choice value not
-                        among the field's choices, and any prefill of a
-                        sensitive field, are ignored. prefill_values is a
-                        live-editing convenience only and is ignored when the
-                        form is submitted, so an application must still apply
-                        the same default on submit.
+                        among the field's choices, a negative duration, and
+                        any prefill of a sensitive field, are ignored.
+                        prefill_values is a live-editing convenience only
+                        and is ignored when the form is submitted, so an
+                        application must still apply the same default on
+                        submit.
     """
 
     is_valid: bool

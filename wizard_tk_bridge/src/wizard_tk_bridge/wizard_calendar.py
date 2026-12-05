@@ -17,9 +17,11 @@ the calendar is open.
 A modal wizard host holds its own grab, which would otherwise starve this
 separate window of pointer and keyboard events. The calendar therefore
 takes the grab (and the keyboard focus) while it is open, and hands it
-back to the host window when it closes -- but only when that host held a
-grab in the first place, so opening a calendar over a non-modal, embedded
-wizard never makes it modal.
+back to the window that held it when it closes -- but only when a window
+held a grab in the first place, so opening a calendar over a non-modal,
+embedded wizard never makes it modal, also when an application window
+around it holds the grab. The close-window key closes the calendar as
+Cancel does, see close_binding.
 """
 
 # Copyright (c) 2026 Tom Björkholm
@@ -32,22 +34,24 @@ from functools import partial
 from typing import Callable, Optional
 from wizard_ui_bridge.calendar_helpers import WEEKDAYS, day_out_of_range, \
     month_weeks, shift_month
+from wizard_tk_bridge.close_binding import bind_close
 
 CALENDAR_TITLE = 'Pick a date'
 
 
-def _held_grab(widget: tk.Misc) -> bool:
-    """Return whether widget's own window currently holds the app grab."""
-    toplevel = widget.winfo_toplevel()
-    return toplevel.grab_current() is not None  # type: ignore[no-untyped-call]
+def _grab_holder(widget: tk.Misc) -> Optional[tk.Misc]:
+    """Return the window holding the grab of widget's application, if any."""
+    holder = widget.grab_current()  # type: ignore[no-untyped-call]
+    assert holder is None or isinstance(holder, tk.Misc)
+    return holder
 
 
-def _restore_grab(widget: Optional[tk.Misc]) -> None:
-    """Give the modal grab back to the widget's window, if it survives."""
-    if widget is None or not widget.winfo_exists():
+def _restore_grab(holder: Optional[tk.Misc]) -> None:
+    """Give the grab back to the window that held it, if it survives."""
+    if holder is None or not holder.winfo_exists():
         return
     try:
-        widget.winfo_toplevel().grab_set()
+        holder.grab_set()
     except tk.TclError:
         pass
 
@@ -62,13 +66,14 @@ class CalendarPicker:
         """Build the calendar window on the seed month and show it."""
         self._bounds = (minimum, maximum)
         self._on_pick = on_pick
-        self._restore = _held_grab(parent)
+        self._holder = _grab_holder(parent)
         self._year = seed.year
         self._month = seed.month
         self._win = tk.Toplevel(parent)
         self._win.title(CALENDAR_TITLE)
         self._win.transient(parent.winfo_toplevel())
         self._win.protocol('WM_DELETE_WINDOW', self._cancel)
+        bind_close(self._win, self._cancel)
         self._win.bind('<Escape>', lambda _event: self._cancel())
         self._title = tk.Label(self._win)
         self._title.pack(pady=4)
@@ -149,10 +154,8 @@ class CalendarPicker:
 
     def _finish(self, chosen: Optional[date]) -> None:
         """Report the outcome, destroy the window and restore the grab."""
-        parent = self._win.master
         try:
             self._on_pick(chosen)
         finally:
             self._win.destroy()
-            if self._restore:
-                _restore_grab(parent)
+            _restore_grab(self._holder)

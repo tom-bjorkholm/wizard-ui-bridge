@@ -20,7 +20,8 @@ identically.
 # Copyright (c) 2026 Tom Björkholm
 # MIT License
 
-from typing import Callable, Optional, Sequence
+from dataclasses import replace
+from typing import Callable, Iterator, Optional, Sequence
 from wizard_ui_bridge.arg_types import AskReader, \
     PartialCheck, TableCell, TableColumn, WizardBack
 from wizard_ui_bridge.bridge_helpers import cell_checker, \
@@ -70,7 +71,7 @@ class _VarTable:
                      **help_kwargs(ask, self._menu_help()))
         token = (answer if isinstance(answer, str) else str(answer)).strip()
         if token == '':
-            return True
+            return self._accepted()
         if token.startswith(_ADD_ROW):
             self._add(ask)
         elif token.startswith(_DEL_ROW):
@@ -78,6 +79,32 @@ class _VarTable:
         else:
             self._edit(ask, token)
         return False
+
+    def _accepted(self) -> bool:
+        """Return whether the table can be accepted, else set the reason.
+
+        Every cell must hold a final value, see TableCell, also a cell
+        the user never edited: an empty choice cell that is not nullable
+        is refused, and an empty free-text cell that is not nullable is
+        accepted as an empty string, as when a fixed table asks it.
+        """
+        empty = list(self._empty_required())
+        for row, col, cell in empty:
+            if cell.choices is not None:
+                header = self._columns[col].header
+                self.reason = f'Row {row + 1}: please choose a {header}.'
+                return False
+        for row, col, _ in empty:
+            self.table[row][col] = ''
+        return True
+
+    def _empty_required(self) -> Iterator[tuple[int, int, TableCell]]:
+        """Yield each empty editable cell that is not nullable."""
+        for row, cells in enumerate(self._rows):
+            for col, cell in enumerate(cells):
+                if self.table[row][col] is None and not cell.nullable \
+                        and self._editable(row, col):
+                    yield row, col, cell
 
     def _menu_help(self) -> str:
         """Return the explanation of the menu actions and the table help."""
@@ -139,9 +166,21 @@ class _VarTable:
     def _fill_one(self, ask: AskReader, row: int, col: int) -> None:
         """Ask one editable cell and store its accepted value."""
         check = cell_checker(self.table, (row, col), self._check)
-        self.table[row][col] = fill_cell(ask, self._columns, self._rows[row],
-                                         col, self.table[row][col], check,
+        self.table[row][col] = fill_cell(ask, self._columns,
+                                         self._row_cells(row), col,
+                                         self.table[row][col], check,
                                          self._help)
+
+    def _row_cells(self, row: int) -> list[TableCell]:
+        """Return the cells of a row, an added row with its current values.
+
+        A cell is named by the read-only texts of its row, and an added
+        row has none of its own, so it is named by what the user entered.
+        """
+        if not self._added[row]:
+            return self._rows[row]
+        return [replace(cell, value=value)
+                for cell, value in zip(self._rows[row], self.table[row])]
 
     def _editable(self, row: int, col: int) -> bool:
         """Return whether one cell can be edited in the console table."""

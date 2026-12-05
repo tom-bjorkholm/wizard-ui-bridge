@@ -130,11 +130,18 @@ class MatrixEditor:
     def submit(self) -> None:
         """Validate the whole matrix and submit its answers when valid.
 
-        The partial validator runs first, so the cells it disables are not
+        Submitting leaves the focused cell, so every input is tidied
+        first, see CellInput.tidy(); a tidy when the focus then moves
+        changes nothing, so it cannot replace the message shown. The
+        partial validator runs next, so the cells it disables are not
         checked. Every enabled cell must then pass its own check, and the
         first that does not gets the keyboard focus. Last the validator
         must accept the matrix.
         """
+        for row in self._cells:
+            for cell in row:
+                if cell.cell_input is not None:
+                    cell.cell_input.tidy()
         problem = self._validate(self._last_changed, live=False)
         invalid = self._first_invalid()
         if invalid is not None:

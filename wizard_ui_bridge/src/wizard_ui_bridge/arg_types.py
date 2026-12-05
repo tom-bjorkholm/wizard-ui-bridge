@@ -142,12 +142,18 @@ def check_choices(choices: Sequence[str]) -> None:
     A lone string is itself a sequence of strings, so passed where a
     sequence of choices belongs it would offer its characters instead.
 
+    An unordered collection, such as a set, has no order to show the
+    choices in and no index to answer with, so it is no sequence here.
+
     Raises:
-        TypeError: choices is a str.
+        TypeError: choices is a str, no sequence, or holds a non-string.
         ValueError: A choice is repeated, so it could not be told apart.
     """
     if isinstance(choices, str):
         raise TypeError('choices must be a sequence of strings, not a str')
+    if not isinstance(choices, Sequence) or \
+            not all(isinstance(choice, str) for choice in choices):
+        raise TypeError('choices must be a sequence of strings')
     if len(set(choices)) != len(choices):
         raise ValueError('choices must not repeat a choice')
 
@@ -163,7 +169,8 @@ def check_choice_args(choices: Sequence[str], default: Optional[str],
         nullable: Whether no choice is allowed, reported as None.
         start_value: The choice the question starts with, or None.
     Raises:
-        TypeError: choices is a str, see check_choices().
+        TypeError: choices is no sequence of strings, see
+                   check_choices().
         ValueError: choices repeats a choice, choices is empty while no
                     choice is not allowed, default or start_value is not
                     one of choices, or default is given together with
@@ -198,7 +205,8 @@ def check_multi_args(choices: Sequence[str], default: Optional[Sequence[str]],
         max_select: The largest acceptable number of choices, or None.
         start_value: The choices the question starts with, or None.
     Raises:
-        TypeError: choices is a str, see check_choices().
+        TypeError: choices is no sequence of strings, see
+                   check_choices().
         ValueError: choices repeats a choice, the bounds cannot be
                     satisfied, or default or start_value names a value
                     that is not a choice, names a choice twice or names
@@ -301,7 +309,8 @@ class TableCell:
                   and with choices given an empty editable cell is not yet
                   a valid final value.
     Raises:
-        TypeError: choices is a str, see check_choices().
+        TypeError: choices is no sequence of strings, see
+                   check_choices().
         ValueError: choices is given and repeats a choice, is empty while
                     the cell is not nullable, or value is neither None nor
                     one of choices.

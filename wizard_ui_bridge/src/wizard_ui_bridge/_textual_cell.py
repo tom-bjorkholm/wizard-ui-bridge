@@ -144,11 +144,14 @@ class CellInput:
         The value has been checked against the cell type, see
         wizard_ui_bridge.form_helpers.prefill_value(). Setting the widget
         value raises the framework's change event, so the screen updates
-        as if the user had typed it; an equal value raises none.
+        as if the user had typed it; an equal value raises none. A text
+        input already showing the value, in any way of writing it such as
+        '2.50' for 2.5, keeps its text.
         """
         widget = self.main
         if isinstance(widget, Input):
-            widget.value = format_value(self.cell, value)
+            if widget.value.strip() == '' or self.value() != value:
+                widget.value = format_value(self.cell, value)
         elif isinstance(widget, Checkbox):
             assert isinstance(value, bool)
             widget.value = value

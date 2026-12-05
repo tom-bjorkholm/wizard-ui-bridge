@@ -265,6 +265,7 @@ class AskRangeCell(AskCellCommon, Generic[_OrderedT]):
     def __post_init__(self) -> None:
         """Check that the bounds, the default, the start and nullable agree."""
         super().__post_init__()
+        self._check_kind()
         check_bounds(self.min_value, self.max_value, self.default,
                      self.start_value)
         check_nullable(self.nullable, self.default is not None)
@@ -273,6 +274,19 @@ class AskRangeCell(AskCellCommon, Generic[_OrderedT]):
     def start_or_default(self) -> Optional[_OrderedT]:
         """Return the value the input starts with: start_value or default."""
         return self.default if self.start_value is None else self.start_value
+
+    def _check_kind(self) -> None:
+        """Raise ValueError for a value of the wrong kind for the cell.
+
+        It runs before the values are compared. Every value of the right
+        Python type is of the right kind here; a date cell narrows that.
+        """
+
+    def given_values(self) -> list[_OrderedT]:
+        """Return the start, default and bounds, in that order, if given."""
+        return [value for value in (self.start_value, self.default,
+                                    self.min_value, self.max_value)
+                if value is not None]
 
 
 @dataclass
@@ -422,6 +436,15 @@ class AskDateCell(AskRangeCell[date]):
     with a button next to it that opens a date chooser dialog.
     """
 
+    def _check_kind(self) -> None:
+        """Raise ValueError when a value has a time.
+
+        A datetime is a date to Python and to mypy, but it does not compare
+        with a date, so a date-time bound, default or start is refused.
+        """
+        if any(isinstance(value, datetime) for value in self.given_values()):
+            raise ValueError('a date value must not be a date-time')
+
 
 @dataclass
 class AskTimeCell(AskRangeCell[time]):
@@ -436,6 +459,16 @@ class AskDateTimeCell(AskRangeCell[datetime]):
     with a button next to it that opens a date-time chooser dialog for the
     date part.
     """
+
+    def _check_kind(self) -> None:
+        """Raise ValueError when a value is a date without a time.
+
+        A date does not compare with a datetime, so such a bound, default
+        or start is refused.
+        """
+        if not all(isinstance(value, datetime)
+                   for value in self.given_values()):
+            raise ValueError('a date-time value must be a datetime')
 
 
 @dataclass

@@ -36,9 +36,15 @@ _CLOCK = DurationStyle(accepted=frozenset({DurationFormat.CLOCK}),
 
 @pytest.mark.parametrize('text, expected', [
     ('3.5', 3.5), ('  -2 ', -2.0), ('0', 0.0), ('1e3', 1000.0),
-    ('abc', None), ('', None), ('inf', None), ('nan', None)])
+    ('abc', None), ('', None), ('inf', None), ('nan', None),
+    ('1_000', 1000.0), ('\u0665', 5.0), (' .5 ', 0.5), ('5.', 5.0),
+    ('1e308', 1e308), ('1e309', None), ('1__0', None)])
 def test_parse_float(text: str, expected: Optional[float]) -> None:
-    """parse_float reads finite floats and rejects other text."""
+    """parse_float reads finite floats as float() does, rejecting others.
+
+    So underscores between digits, digits of any script and a point with
+    digits on one side only are read, see the parse_float() docstring.
+    """
     assert parse_float(text) == expected
 
 
@@ -283,12 +289,19 @@ def test_single_value_range(cell_class: type, value: object, inside: str,
     ('24:00', time(0)), ('24:00:00', time(0)), (' 24:00:00.000 ', time(0)),
     ('24:00+01:00', time(0, tzinfo=timezone(timedelta(hours=1)))),
     ('12:24:00', time(12, 24)), ('24:00:30', None), ('24:01', None),
-    ('12:00+24:00', None)])
+    ('12:00+24:00', None), ('24:00:00,0', time(0)), ('24:00:00.5', None),
+    ('24:00:00,5', None), ('2400', time(0)), ('240000', time(0)),
+    ('240000,000', time(0)), ('T2400', time(0)), ('T24:00', time(0)),
+    ('2400Z', time(0, tzinfo=timezone.utc)),
+    ('2400+0100', time(0, tzinfo=timezone(timedelta(hours=1)))),
+    ('2401', None), ('1224', time(12, 24)), ('24:0000', None),
+    ('2400:00', None)])
 def test_parse_day_end(text: str, expected: Optional[time]) -> None:
     """24:00 is the time of day 00:00, on every Python version.
 
-    Only a whole 24:00 is read so; minutes or a time zone offset of 24:00
-    stay as they are.
+    Only a whole 24:00 is read so, written with colons or compact, with
+    optional zero seconds after a point or a comma; minutes or a time
+    zone offset of 24:00 stay as they are.
     """
     assert parse_time(text) == expected
 
@@ -297,7 +310,15 @@ def test_parse_day_end(text: str, expected: Optional[time]) -> None:
     ('2024-01-02 24:00', datetime(2024, 1, 3)),
     ('2024-12-31T24:00:00', datetime(2025, 1, 1)),
     ('2024-02-28 24:00+02:00', datetime(2024, 2, 29, tzinfo=_PLUS_TWO)),
-    ('9999-12-31 24:00', None), ('2024-01-02 24:30', None)])
+    ('9999-12-31 24:00', None), ('2024-01-02 24:30', None),
+    ('2024-01-01T2400', datetime(2024, 1, 2)),
+    ('2024-01-01T240000', datetime(2024, 1, 2)),
+    ('20240101T2400', datetime(2024, 1, 2)),
+    ('2024-12-31 24:00:00,0', datetime(2025, 1, 1)),
+    ('2024-01-01T24:00Z', datetime(2024, 1, 2, tzinfo=timezone.utc)),
+    ('2024-01-01T24:00:00.5', None),
+    ('2400-01-01T10:00', datetime(2400, 1, 1, 10)),
+    ('2400-01-01', datetime(2400, 1, 1))])
 def test_datetime_day_end(text: str, expected: Optional[datetime]) -> None:
     """A date-time at 24:00 is 00:00 of the next day."""
     assert parse_datetime(text) == expected

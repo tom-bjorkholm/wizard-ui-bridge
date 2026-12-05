@@ -87,7 +87,9 @@ class WizardUiBridge:
     A path question takes it in its PathAskOptions. The base class calls
     a typed ask method of a derived bridge that lacks start_value with
     the start value as the default instead, not nullable, and issues a
-    DeprecationWarning; the user then cannot empty the answer.
+    DeprecationWarning; the user then cannot empty the answer. Likewise
+    it asks a nullable choice cell of a matrix form or table through an
+    ask_choice() that lacks nullable as a choice that is not nullable.
 
     ask_form() and ask_form_w_fake() take the validator of the form as
     live_validator. The older partial_validator is deprecated and will

@@ -5,11 +5,13 @@
 # MIT License
 
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
+from typing import Callable, Literal
 import pytest
 from wizard_tk_bridge.gui_style import (
-    bind_submit, choice_combo, focus_first_input, style_input, _first_input,
-    _is_input)
+    bind_submit, bind_typing, choice_combo, focus_first_input, style_input,
+    _first_input, _is_input)
 from .gui_test_helpers import gui_root
 
 
@@ -94,6 +96,69 @@ def test_is_input_disabled() -> None:
     """Test a disabled text box is not treated as an input."""
     with gui_root() as root:
         assert _is_input(tk.Text(root, state='disabled')) is False
+
+
+@pytest.mark.parametrize('state, expected', [
+    ('normal', True), ('disabled', False)])
+def test_is_input_kinds(state: Literal['normal', 'disabled'],
+                        expected: bool) -> None:
+    """Test a check box and a drop-down are inputs while enabled."""
+    with gui_root() as root:
+        assert _is_input(tk.Checkbutton(root, state=state)) is expected
+        box = ttk.Combobox(root)
+        box['state'] = 'readonly' if expected else 'disabled'
+        assert _is_input(box) is expected
+
+
+def test_first_input_check() -> None:
+    """Test a form starting with a check box focuses that check box."""
+    with gui_root() as root:
+        first = tk.Checkbutton(root)
+        first.pack()
+        tk.Entry(root).pack()
+        assert _first_input(root) is first
+
+
+def _typing_handlers(monkeypatch: pytest.MonkeyPatch, entry: tk.Entry,
+                     changes: list[int]) -> dict[str, Callable[[], None]]:
+    """Bind typing on entry, returning its key handlers by event name.
+
+    A key event reaches only the widget with the keyboard focus, so the
+    handlers are taken from the bind calls and run directly.
+    """
+    bound: dict[str, Callable[['tk.Event[tk.Entry]'], None]] = {}
+
+    def record(event: str, handler: Callable[['tk.Event[tk.Entry]'], None],
+               add: str) -> None:
+        _ = add
+        bound[event] = handler
+    monkeypatch.setattr(entry, 'bind', record)
+    bind_typing(entry, lambda: changes.append(1))
+    return {name: partial(handler, tk.Event())
+            for name, handler in bound.items()}
+
+
+def test_bind_typing() -> None:
+    """Test only a key that changes the text is reported as a change.
+
+    An arrow or Tab edits nothing, and the release of a key pressed in
+    another widget, such as the Tab that moved the focus here, has no
+    press to compare with.
+    """
+    changes: list[int] = []
+    with gui_root() as root, pytest.MonkeyPatch.context() as patch:
+        entry = tk.Entry(root)
+        keys = _typing_handlers(patch, entry, changes)
+        keys['<KeyRelease>']()
+        keys['<KeyPress>']()
+        keys['<KeyRelease>']()
+        assert not changes
+        keys['<KeyPress>']()
+        entry.insert(0, 'a')
+        keys['<KeyRelease>']()
+        assert changes == [1]
+        keys['<KeyRelease>']()
+        assert changes == [1]
 
 
 def test_first_input_order() -> None:

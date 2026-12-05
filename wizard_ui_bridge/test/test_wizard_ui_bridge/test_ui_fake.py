@@ -137,6 +137,23 @@ def test_fake_converts() -> None:
     assert [a.value for a in answers] == [3.5, date(2024, 5, 6)]
 
 
+@pytest.mark.parametrize('again, expected', [
+    ('', 'secret'), ('new', 'new')])
+def test_fake_keeps_secret(again: str, expected: str) -> None:
+    """A form asked again keeps a secret the user does not type again.
+
+    A sensitive field cannot start with its earlier answer, so it is
+    shown empty when the form is asked again for a faked field; left
+    empty it keeps the earlier answer, and a new answer replaces it.
+    """
+    fields: list[AskField] = [AskTextField('P', None, sensitive=True),
+                              AskFloatField('R', None)]
+    bridge = _FakeBridge({0: 'secret', 1: 'abc'}, {0: again, 1: '1.5'})
+    answers = bridge.ask_form_w_fake('Q', fields)
+    assert [answer.value for answer in answers] == [expected, 1.5]
+    assert bridge.reasons[1] is not None
+
+
 def test_fake_shows_text() -> None:
     """Each unsupported field is shown to the bridge as a text field."""
     fields: list[AskField] = [AskDateField('D', 'the day')]

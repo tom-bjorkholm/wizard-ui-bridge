@@ -221,13 +221,25 @@ def test_path_default(tmp_path: Path) -> None:
     assert result == paths['file']
 
 
-def test_path_default_first(tmp_path: Path) -> None:
-    """A default answers an empty path answer, and is checked."""
+def test_path_default_checked(tmp_path: Path) -> None:
+    """A default answers an empty path answer only when it passes checks.
+
+    It is checked as if typed, the same in every bridge, so a default
+    that fails its kind is refused and the question asked again.
+    """
     paths = _path_case_paths(tmp_path)
     options = PathAskOptions(kind=WizardPathKind.EXISTING_FILE,
-                             default=paths['file'])
-    assert _TextBridge(['']).ask_path('Path?', options=options) == \
-        paths['file']
+                             default=paths['missing_file'])
+    assert path_answer('', options) == (False, None, 'Path does not exist.')
+    bridge = _TextBridge(['', str(paths['file'])])
+    assert bridge.ask_path('Path?', options=options) == paths['file']
+    assert bridge.calls[1][1] == 'Path does not exist.'
+
+
+def test_path_default_home() -> None:
+    """A default with a leading ~ is the path in the home directory."""
+    options = PathAskOptions(default=Path('~/x.txt'))
+    assert path_answer('', options) == (True, Path.home() / 'x.txt', None)
 
 
 def test_path_blank_default(tmp_path: Path) -> None:

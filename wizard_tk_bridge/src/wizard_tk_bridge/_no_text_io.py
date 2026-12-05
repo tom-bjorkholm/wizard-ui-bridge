@@ -17,15 +17,25 @@ class NoTextIO(io.StringIO):
     a NoTextIO object and no output will be produced.
     The difference compared to using StringIO to suppress output is that
     the NoTextIO does not store any data, so no matter how much is
-    written to it, you do not risk running out of memory.
+    written to it, you do not risk running out of memory. Like a
+    StringIO it accepts only str, and raises TypeError for anything else.
     """
+
+    def __init__(self, initial_value: Optional[str] = '',
+                 newline: Optional[str] = '\n') -> None:
+        """Create the NoTextIO object, not storing initial_value either."""
+        super().__init__('', newline)
+        _ = initial_value
 
     @override
     def write(self, s: str) -> int:
         """Write a string to the NoTextIO object.
 
-        This method does nothing and returns length of the string.
+        This method stores nothing and returns length of the string.
         """
+        if not isinstance(s, str):
+            raise TypeError('string argument expected, got '
+                            f'{type(s).__name__!r}')
         return len(s)
 
     @override
@@ -33,7 +43,7 @@ class NoTextIO(io.StringIO):
                    lines: Iterable[str]) -> None:
         """Write a list of strings to the NoTextIO object.
 
-        This method does nothing and returns None.
+        This method stores nothing and returns None.
         """
         _ = lines
 

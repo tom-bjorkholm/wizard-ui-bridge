@@ -27,6 +27,13 @@ def test_writelines_discards() -> None:
     assert stream.getvalue() == ''
 
 
+def test_initial_discarded() -> None:
+    """Test an initial value is not stored either."""
+    stream = NoTextIO('abc')
+    assert stream.getvalue() == ''
+    assert stream.read() == ''
+
+
 def test_print_target() -> None:
     """Test the stream serves as a print target that shows nothing.
 

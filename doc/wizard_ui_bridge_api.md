@@ -59,6 +59,7 @@
     * [start\_or\_default](#wizard_ui_bridge.matrix_cell_defs.AskTextCell.start_or_default)
   * [AskRangeCell](#wizard_ui_bridge.matrix_cell_defs.AskRangeCell)
     * [start\_or\_default](#wizard_ui_bridge.matrix_cell_defs.AskRangeCell.start_or_default)
+    * [given\_values](#wizard_ui_bridge.matrix_cell_defs.AskRangeCell.given_values)
   * [AskIntCell](#wizard_ui_bridge.matrix_cell_defs.AskIntCell)
   * [AskPathCell](#wizard_ui_bridge.matrix_cell_defs.AskPathCell)
   * [AskYesNoCell](#wizard_ui_bridge.matrix_cell_defs.AskYesNoCell)
@@ -642,6 +643,12 @@ Result of validating a partly filled form.
   they are irrelevant for the chosen output format.
   Actually disabling these rows is not strictly
   necessary, but it is a good user experience to do so.
+  A disabled row is still submitted with its latest
+  value, or with None (even when not nullable) or an
+  earlier value when its input holds no valid value.
+  That value is kept only to start the row with when
+  the user returns to it; an application must not use
+  it as a result of the wizard.
 - `prefill_values` - Values the validator asks the bridge to place into
   other rows' inputs, as a tuple of (row_index, value)
   pairs. Each value must match the answer type of the
@@ -662,11 +669,12 @@ Result of validating a partly filled form.
   row index outside the form, or a value whose type does
   not match the field, raises an exception, since both
   are validator bugs. A choice or multi-choice value not
-  among the field's choices, and any prefill of a
-  sensitive field, are ignored. prefill_values is a
-  live-editing convenience only and is ignored when the
-  form is submitted, so an application must still apply
-  the same default on submit.
+  among the field's choices, a negative duration, and
+  any prefill of a sensitive field, are ignored.
+  prefill_values is a live-editing convenience only
+  and is ignored when the form is submitted, so an
+  application must still apply the same default on
+  submit.
 
 <a id="wizard_ui_bridge.console"></a>
 
@@ -916,8 +924,8 @@ value) pair is ready to place into the input of that cell. The rules
 are those of PartMatrixValidationRes.prefill_values: a prefill aimed
 at the changed cell is skipped; a position outside the matrix raises
 IndexError, and a label cell or a value of the wrong type raises
-TypeError; a choice value not among the cell's choices and any
-prefill of a sensitive cell are dropped.
+TypeError; a choice value not among the cell's choices, a negative
+duration and any prefill of a sensitive cell are dropped.
 
 <a id="wizard_ui_bridge.matrix_helpers.row_label"></a>
 
@@ -1244,6 +1252,16 @@ def start_or_default() -> Optional[_OrderedT]
 ```
 
 Return the value the input starts with: start_value or default.
+
+<a id="wizard_ui_bridge.matrix_cell_defs.AskRangeCell.given_values"></a>
+
+#### given\_values
+
+```python
+def given_values() -> list[_OrderedT]
+```
+
+Return the start, default and bounds, in that order, if given.
 
 <a id="wizard_ui_bridge.matrix_cell_defs.AskIntCell"></a>
 
@@ -1850,9 +1868,12 @@ Raise an error unless choices is a sequence of distinct strings.
 A lone string is itself a sequence of strings, so passed where a
 sequence of choices belongs it would offer its characters instead.
 
+An unordered collection, such as a set, has no order to show the
+choices in and no index to answer with, so it is no sequence here.
+
 **Raises**:
 
-- `TypeError` - choices is a str.
+- `TypeError` - choices is a str, no sequence, or holds a non-string.
 - `ValueError` - A choice is repeated, so it could not be told apart.
 
 <a id="wizard_ui_bridge.arg_types.check_choice_args"></a>
@@ -1877,7 +1898,8 @@ Raise an error when single-choice arguments contradict each other.
 
 **Raises**:
 
-- `TypeError` - choices is a str, see check_choices().
+- `TypeError` - choices is no sequence of strings, see
+  check_choices().
 - `ValueError` - choices repeats a choice, choices is empty while no
   choice is not allowed, default or start_value is not
   one of choices, or default is given together with
@@ -1914,7 +1936,8 @@ start_value follows the same rules as a default.
 
 **Raises**:
 
-- `TypeError` - choices is a str, see check_choices().
+- `TypeError` - choices is no sequence of strings, see
+  check_choices().
 - `ValueError` - choices repeats a choice, the bounds cannot be
   satisfied, or default or start_value names a value
   that is not a choice, names a choice twice or names
@@ -2009,7 +2032,8 @@ different values, such as one settings row per named option.
 
 **Raises**:
 
-- `TypeError` - choices is a str, see check_choices().
+- `TypeError` - choices is no sequence of strings, see
+  check_choices().
 - `ValueError` - choices is given and repeats a choice, is empty while
   the cell is not nullable, or value is neither None nor
   one of choices.
@@ -2135,7 +2159,12 @@ Result of validating a partly filled matrix form.
   Each result replaces the disabled cells of the
   previous one. Actually disabling these cells is not
   strictly necessary, but it is a good user experience
-  to do so.
+  to do so. A disabled cell is still submitted with its
+  latest value, or with None (even when not nullable)
+  or an earlier value when its input holds no valid
+  value. That value is kept only to start the cell with
+  when the user returns to it; an application must not
+  use it as a result of the wizard.
 - `prefill_values` - Values the validator asks the bridge to place into
   other cells' inputs, as a tuple of
   (cell_position, value) pairs. Each value must match
@@ -2156,11 +2185,12 @@ Result of validating a partly filled matrix form.
   the matrix, a label cell, or a value whose type does
   not match the cell, raises an exception, since all
   are validator bugs. A choice or multi-choice value not
-  among the cell's choices, and any prefill of a
-  sensitive cell, are ignored. prefill_values is a
-  live-editing convenience only and is ignored when the
-  form is submitted, so an application must still apply
-  the same default on submit.
+  among the cell's choices, a negative duration, and
+  any prefill of a sensitive cell, are ignored.
+  prefill_values is a live-editing convenience only
+  and is ignored when the form is submitted, so an
+  application must still apply the same default on
+  submit.
 
 <a id="wizard_ui_bridge.matrix_defs.MatrixConsoleQuestion"></a>
 
@@ -2304,7 +2334,8 @@ The value is the field's start value, else its default, or the empty
 or not-yet-answered state when the field has neither. A choice field
 with neither starts as None, which tells a live or partial validator
 the choice is not answered yet; a bridge must not leave that None in a
-submitted form.
+submitted form, unless the field is disabled, see disable_row_idxs of
+PartFormValidationResult.
 A form field gets its Answer*Field and a matrix cell its Answer*Cell.
 A label cell has no answer and must not be passed.
 
@@ -2345,8 +2376,9 @@ skipped. A row index outside the form
 raises IndexError and a value whose Python type does not match the
 field raises TypeError, since both are validator bugs. A choice value
 not among the field's choices, any prefill of a sensitive text field,
-and a multi-choice value with no valid member, are dropped instead, so
-a portable validator stays safe. A multi-choice value keeps only its
+a negative duration, which no text can show, and a multi-choice value
+with no valid member, are dropped instead, so a portable validator
+stays safe. A multi-choice value keeps only its
 members that are valid choices.
 
 <a id="wizard_ui_bridge.form_helpers.prefill_value"></a>
@@ -2386,7 +2418,8 @@ field's bounds or a multi-choice selection of more than max_select
 choices, is ignored so the field keeps its own start. The prefill
 has already been checked against the field type by valid_prefills()
 or matrix_helpers.valid_cell_prefills(), or is an earlier answer. A
-label cell must not be passed.
+label cell must not be passed. An integer too large for a float
+field is such an ignored prefill.
 
 <a id="wizard_ui_bridge.form_helpers.kept_secret"></a>
 
@@ -2489,7 +2522,9 @@ answer gives (see Start value in wizard_ui_bridge.matrix_cell_defs).
 A path question takes it in its PathAskOptions. The base class calls
 a typed ask method of a derived bridge that lacks start_value with
 the start value as the default instead, not nullable, and issues a
-DeprecationWarning; the user then cannot empty the answer.
+DeprecationWarning; the user then cannot empty the answer. Likewise
+it asks a nullable choice cell of a matrix form or table through an
+ask_choice() that lacks nullable as a choice that is not nullable.
 
 ask_form() and ask_form_w_fake() take the validator of the form as
 live_validator. The older partial_validator is deprecated and will
@@ -3275,7 +3310,10 @@ the DurationFormat of the text, so ``0 d 5 h`` is written in days. Only
 the leading part may exceed its normal range (fewer than 7 days, 24
 hours, 60 minutes or 60 seconds), only the last part may have a decimal
 fraction, and a clock always has all three numbers, since ``5`` in ``05:30``
-could mean 5 hours or 5 minutes.
+could mean 5 hours or 5 minutes. Each number is digits, of any script,
+with an optional decimal point followed by more digits; unlike a float
+field it takes no sign, underscore, exponent or bare point, such as
+``.5`` or ``5.``.
 
 parse_duration() reads a text under a style, format_duration() writes a
 value in the style's preferred way, duration_hint() describes the
@@ -3382,14 +3420,20 @@ style; for a broken rule the message suggests the preferred text.
 #### format\_duration
 
 ```python
-def format_duration(value: timedelta, style: DurationStyle) -> str
+def format_duration(
+        value: timedelta,
+        style: DurationStyle,
+        rounding: Literal['nearest', 'up', 'down'] = 'nearest') -> str
 ```
 
 Return a duration written in a style's preferred way.
 
 The text reads back under the style as the same value, except that
-a preferred HOURS rounds to millionths of an hour. Raises ValueError
-for a negative duration, which no text gives.
+a preferred HOURS rounds to millionths of an hour: to the nearest by
+default, or up or down, such as for a minimum or maximum the text
+must not fall outside of. It never rounds past the largest timedelta,
+so the text always reads back. Raises ValueError for a negative
+duration, which no text gives.
 
 <a id="wizard_ui_bridge.duration_style.rewrite_duration"></a>
 
@@ -3563,9 +3607,9 @@ def shift_month(year: int, month: int, action: str) -> tuple[int, int]
 
 Return the year and month reached by one navigation action.
 
-The action is one of NAV_ACTIONS. A step that would leave the
-supported date range stays on the month shown, so the view never
-wraps around to the other end of a year.
+The action is one of NAV_ACTIONS; any other action raises ValueError.
+A step that would leave the supported date range stays on the month
+shown, so the view never wraps around to the other end of a year.
 
 <a id="wizard_ui_bridge.calendar_helpers.day_out_of_range"></a>
 
@@ -3616,7 +3660,9 @@ def combined_text(field: AskCell, picked: date, current: str) -> str
 Return the input text for a picked date, keeping any typed time.
 
 The field is a date or date-time field or cell, and current the text
-of its input before the pick.
+of its input before the pick. A date-time keeps the time and time
+zone typed in current; without a readable one it gets midnight in
+the time zone of the field's own date-times, see _field_zone().
 
 <a id="wizard_ui_bridge.parse"></a>
 
@@ -3668,6 +3714,11 @@ def parse_float(text: str) -> Optional[float]
 ```
 
 Return a finite float from text, or None when not a number.
+
+The text is read as Python's float() reads it: surrounding whitespace,
+a sign, underscores between digits, the decimal digits of any script,
+a decimal point with digits on one side only, such as '.5', and an
+exponent are accepted. An infinity or NaN is not a number here.
 
 <a id="wizard_ui_bridge.parse.parse_date"></a>
 
@@ -3728,13 +3779,17 @@ Return the accepted-format hint shown for a typed field or cell.
 #### format\_value
 
 ```python
-def format_value(field: AskCell, value: object) -> str
+def format_value(
+        field: AskCell,
+        value: object,
+        rounding: Literal['nearest', 'up', 'down'] = 'nearest') -> str
 ```
 
 Return the text a typed value of a field or cell round-trips from.
 
-A duration is written in the preferred way of the field's style. Any
-other value, also of a cell that is not typed, is written with str().
+A duration is written in the preferred way of the field's style,
+rounded as format_duration() says. Any other value, also of a cell
+that is not typed, is written with str().
 
 <a id="wizard_ui_bridge.parse.format_optional"></a>
 
@@ -3769,6 +3824,9 @@ def ordered_range_error(field: AskCell, minimum: Optional[object],
 ```
 
 Return the message shown when a typed value is out of range.
+
+A bound is rounded inwards when it is shown rounded, see
+format_duration(), so the bound as shown can be typed and accepted.
 
 <a id="wizard_ui_bridge.parse.resolve_typed"></a>
 
@@ -3960,7 +4018,9 @@ def path_answer(
 Return whether a path answer is final, its value, and retry reason.
 
 Whitespace around the text is dropped, so text of only whitespace is
-an empty answer, and a leading ~ stands for the home directory.
+an empty answer, and a leading ~ stands for the home directory. An
+empty answer gives the default, checked and expanded as if the user
+had typed it, so every bridge gives the same path for it.
 
 <a id="wizard_ui_bridge.bridge_helpers.ask_yes_no"></a>
 
@@ -4079,6 +4139,10 @@ def cell_checker(
 
 Return a per-cell check that records a candidate and validates it.
 
+The candidate is in the table while partial_check sees it; a rejected
+candidate is taken out again, so the cell keeps its accepted value
+also when the user steps back instead of answering again.
+
 <a id="wizard_ui_bridge.bridge_helpers.int_text"></a>
 
 #### int\_text
@@ -4088,6 +4152,10 @@ def int_text(text: str) -> Optional[int]
 ```
 
 Return an integer from text, or None when text is not an integer.
+
+The text is read as Python's int() reads it: surrounding whitespace,
+a sign, underscores between digits and the decimal digits of any
+script are accepted, so ' +1_000 ' is 1000.
 
 <a id="wizard_ui_bridge.bridge_helpers.out_of_range"></a>
 

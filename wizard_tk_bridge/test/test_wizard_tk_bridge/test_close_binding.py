@@ -13,7 +13,8 @@ from .gui_test_helpers import close_event, gui_root, press_close
 
 
 @pytest.mark.parametrize('platform, events', [
-    ('darwin', ['<Command-w>']), ('win32', ['<Control-w>']), ('linux', [])])
+    ('darwin', ['<Command-w>', '<Command-W>']),
+    ('win32', ['<Control-w>', '<Control-W>']), ('linux', [])])
 def test_close_events(monkeypatch: pytest.MonkeyPatch, platform: str,
                       events: list[str]) -> None:
     """Test Cmd-W is bound on macOS only and Ctrl-W on Windows only.
@@ -49,13 +50,18 @@ def test_close_custom() -> None:
     ('darwin', False), ('linux', False), ('win32', True)])
 def test_events(monkeypatch: pytest.MonkeyPatch, platform: str,
                 ctrl: bool) -> None:
-    """Test Cmd-W is bound only on macOS and Ctrl-W only on Windows."""
+    """Test Cmd-W is bound only on macOS and Ctrl-W only on Windows.
+
+    Each also with the capital W that Tk reads with Caps Lock on.
+    """
     monkeypatch.setattr(sys, 'platform', platform)
     with gui_root() as root:
         win = tk.Toplevel(root)
         bind_close(win)
-        assert bool(win.bind('<Command-w>')) is (platform == 'darwin')
-        assert bool(win.bind('<Control-w>')) is ctrl
+        for key in ('w', 'W'):
+            assert bool(win.bind(f'<Command-{key}>')) is \
+                (platform == 'darwin')
+            assert bool(win.bind(f'<Control-{key}>')) is ctrl
         win.destroy()
 
 

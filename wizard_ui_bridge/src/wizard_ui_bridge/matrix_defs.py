@@ -138,7 +138,12 @@ class PartMatrixValidationRes(NamedTuple):
                        Each result replaces the disabled cells of the
                        previous one. Actually disabling these cells is not
                        strictly necessary, but it is a good user experience
-                       to do so.
+                       to do so. A disabled cell is still submitted with its
+                       latest value, or with None (even when not nullable)
+                       or an earlier value when its input holds no valid
+                       value. That value is kept only to start the cell with
+                       when the user returns to it; an application must not
+                       use it as a result of the wizard.
         prefill_values: Values the validator asks the bridge to place into
                         other cells' inputs, as a tuple of
                         (cell_position, value) pairs. Each value must match
@@ -159,11 +164,12 @@ class PartMatrixValidationRes(NamedTuple):
                         the matrix, a label cell, or a value whose type does
                         not match the cell, raises an exception, since all
                         are validator bugs. A choice or multi-choice value not
-                        among the cell's choices, and any prefill of a
-                        sensitive cell, are ignored. prefill_values is a
-                        live-editing convenience only and is ignored when the
-                        form is submitted, so an application must still apply
-                        the same default on submit.
+                        among the cell's choices, a negative duration, and
+                        any prefill of a sensitive cell, are ignored.
+                        prefill_values is a live-editing convenience only
+                        and is ignored when the form is submitted, so an
+                        application must still apply the same default on
+                        submit.
     """
 
     is_valid: bool

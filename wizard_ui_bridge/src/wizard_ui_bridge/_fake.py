@@ -35,7 +35,8 @@ from wizard_ui_bridge.form_defs import AskField, AskFields, \
     AskTextField, AskFloatField, AskDateField, AskTimeField, \
     AskDateTimeField, AskDurationField, AnswerFloatField, AnswerDateField, \
     AnswerTimeField, AnswerDateTimeField, AnswerDurationField
-from wizard_ui_bridge.form_helpers import prefilled_field, valid_prefills
+from wizard_ui_bridge.form_helpers import answer_of, kept_secret, \
+    prefilled_field, valid_prefills
 from wizard_ui_bridge._help import accepts_keyword, warn_deprecated
 from wizard_ui_bridge.matrix_cell_defs import PrefillValueType
 from wizard_ui_bridge.parse import field_hint, format_optional, \
@@ -86,14 +87,28 @@ def ask_form_faking(bridge: _FakeableBridge, long_question: str,
     wrapped = _Wrapped(fields, is_fake, live_validator)
     kwargs = live_kwargs(bridge.ask_form, wrapped)
     reason = re_ask_reason
+    answers: Optional[AnswerFields] = None
     while True:
-        answers = bridge.ask_form(long_question, shown, re_ask_reason=reason,
-                                  **kwargs)
+        given = bridge.ask_form(long_question, shown, re_ask_reason=reason,
+                                **kwargs)
+        answers = given if answers is None \
+            else _kept_secrets(shown, answers, given)
         reason = _fake_guidance(fields, is_fake, answers, wrapped.disabled)
         if reason is None:
             return _real_answers(fields, is_fake, answers)
         shown = [prefilled_field(field, answer.value)
                  for field, answer in zip(shown, answers)]
+
+
+def _kept_secrets(fields: AskFields, earlier: AnswerFields,
+                  answers: AnswerFields) -> AnswerFields:
+    """Return the answers of a form asked again, keeping earlier secrets.
+
+    A sensitive field cannot start with its earlier answer, so the
+    re-asked form shows it empty; see form_helpers.kept_secret().
+    """
+    return [answer_of(field, kept_secret(field, old.value, new.value))
+            for field, old, new in zip(fields, earlier, answers)]
 
 
 def live_kwargs(method: Callable[..., object],

@@ -137,10 +137,15 @@ class _CalendarScreen(ModalScreen[Optional[date]]):
 
         The arrow keys step one day left or right and one week up or
         down. A step off the month, or onto a disabled day, is ignored,
-        so the focus stays on a selectable day of the shown month.
+        so the focus stays on a selectable day of the shown month. With
+        no day focused, such as after stepping to another month, an arrow
+        key focuses the seed day or the nearest enabled day instead, so
+        the keys reach the days of every month shown.
         """
         current = self._focused_day()
-        if current is not None:
+        if current is None:
+            self._focus_start_day()
+        else:
             self._focus_day(current + delta)
 
     def _focus_start_day(self) -> None:
